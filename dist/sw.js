@@ -1,5 +1,5 @@
 // Token-Tokens Progressive Web App Service Worker
-const CACHE_NAME = 'token-tokens-v9.2';
+const CACHE_NAME = 'token-tokens-v9.3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -39,8 +39,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Only handle same-origin static assets; let external APIs & ad scripts pass directly
+  // Only handle same-origin static assets; let external APIs, ad scripts, and SEO files pass directly
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('/robots.txt') || url.pathname.endsWith('/sitemap.xml')) return;
 
   event.respondWith(
     fetch(req)
