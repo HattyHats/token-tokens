@@ -1,5 +1,5 @@
 // Token-Tokens Progressive Web App Service Worker
-const CACHE_NAME = 'token-tokens-v9.3';
+const CACHE_NAME = 'token-tokens-v9.4';
 const CORE_ASSETS = [
   './',
   './index.html',

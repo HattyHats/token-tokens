@@ -59,6 +59,7 @@ window.enterApp = enterApp;
   let cx = 0, cy = 0;
 
   const resize = () => {
+    if (_splashDone) return;
     w = c.width = window.innerWidth;
     h = c.height = window.innerHeight;
     cx = w / 2;
@@ -112,6 +113,7 @@ window.enterApp = enterApp;
   // Interactive mouse parallax tracking
   let mouse = { x: 0, y: 0, targetX: 0, targetY: 0 };
   window.addEventListener('mousemove', e => {
+    if (_splashDone) return;
     mouse.targetX = (e.clientX - cx) * 0.1;
     mouse.targetY = (e.clientY - cy) * 0.1;
   });
@@ -316,14 +318,21 @@ window.enterApp = enterApp;
 const Q={
   queue:[],running:0,maxConcurrent:2,
   perWindow:8,windowMs:12000,
-  timestamps:[],
+  timestamps:[],_retryTimer:null,
   add(fn){return new Promise((res,rej)=>{this.queue.push({fn,res,rej});this.run();})},
   canRun(){
     const now=Date.now();this.timestamps=this.timestamps.filter(t=>now-t<this.windowMs);
     return this.timestamps.length<this.perWindow&&this.running<this.maxConcurrent;
   },
   async run(){
-    if(!this.queue.length||!this.canRun())return;
+    if(!this.queue.length)return;
+    if(!this.canRun()){
+      if(this.running<this.maxConcurrent && this.timestamps.length>0 && !this._retryTimer){
+        const waitMs=Math.max(120, this.windowMs-(Date.now()-this.timestamps[0])+60);
+        this._retryTimer=setTimeout(()=>{this._retryTimer=null;this.run();}, waitMs);
+      }
+      return;
+    }
     const{fn,res,rej}=this.queue.shift();
     this.running++;this.timestamps.push(Date.now());
     try{const r=await fn();res(r);}catch(e){rej(e);}
@@ -434,6 +443,7 @@ async function apiFetch(path,ttl=60000,retries=2){
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 function setDot(s){
   const e=document.getElementById('apiDot');
+  if(!e) return;
   if(s==='ok'){e.className='api-dot ok';e.innerHTML='◈ LIVE';}
   else if(s==='err'){e.className='api-dot err';e.innerHTML='⚠ ERR';}
   else if(s==='rl'){e.className='api-dot rl';e.innerHTML='⏳ Rate limit…';}
@@ -702,7 +712,14 @@ function openTimeTravelGame(){
   TT_STATE.revealed = false;
   TT_STATE.isRevealing = false;
   TT_STATE.revealStep = 0;
+  TT_STATE.lastOutcome = null;
   if(TT_STATE.animTimer) clearInterval(TT_STATE.animTimer);
+
+  const revealBtn = document.getElementById('ttRevealBtn');
+  if(revealBtn){
+    revealBtn.disabled = false;
+    revealBtn.textContent = '⏩ REVEAL NEXT 10 DAYS';
+  }
 
   const outBox = document.getElementById('ttOutcomeBox');
   if(outBox) outBox.style.display = 'none';
@@ -721,6 +738,11 @@ function openTimeTravelGame(){
 function closeTimeTravelGame(){
   if(TT_STATE.animTimer) clearInterval(TT_STATE.animTimer);
   TT_STATE.isRevealing = false;
+  const revealBtn = document.getElementById('ttRevealBtn');
+  if(revealBtn){
+    revealBtn.disabled = false;
+    revealBtn.textContent = '⏩ REVEAL NEXT 10 DAYS';
+  }
   document.getElementById('timeTravelModal')?.classList.add('hide');
 }
 
@@ -886,7 +908,7 @@ function renderTTGameCanvas(revealCount = 0){
       pill.style.display = 'block';
       pill.style.color = isPos ? '#00ff88' : '#ff3366';
       pill.style.borderColor = isPos ? '#00ff88' : '#ff3366';
-      pill.textContent = `${isPos ? '+' : ''}$${fP(pnlUSD)} (${isPos ? '+' : ''}${pnlPct.toFixed(1)}%)`;
+      pill.textContent = `${isPos ? '+' : '-'}$${fP(Math.abs(pnlUSD))} (${isPos ? '+' : ''}${pnlPct.toFixed(1)}%)`;
     } else {
       pill.style.display = 'none';
     }
@@ -930,6 +952,15 @@ function finalizeTTGameOutcome(){
   const betAmt = TT_STATE.bet === 'max' ? TT_STATE.bankroll : Math.min(TT_STATE.bet, TT_STATE.bankroll);
   const pnlUSD = (pnlPct / 100) * betAmt;
   const isWin = pnlUSD > 0;
+  TT_STATE.lastOutcome = {
+    sc,
+    side: TT_STATE.side,
+    entryP,
+    exitP,
+    pnlPct,
+    pnlUSD,
+    betAmt
+  };
 
   // Update bankroll, streak, XP
   TT_STATE.bankroll = Math.max(100, TT_STATE.bankroll + pnlUSD);
@@ -958,10 +989,10 @@ function finalizeTTGameOutcome(){
   }
   if(pnlEl){
     pnlEl.style.color = isWin ? '#00ff88' : '#ff3366';
-    pnlEl.textContent = `${isWin ? '+' : ''}$${fP(pnlUSD)} USD (Bankroll: $${fP(TT_STATE.bankroll)})`;
+    pnlEl.textContent = `${pnlUSD >= 0 ? '+' : '-'}$${fP(Math.abs(pnlUSD))} USD (Bankroll: $${fP(TT_STATE.bankroll)})`;
   }
   if(title) title.textContent = `🚀 UNMASKED ASSET: ${sc.realAsset} — ${sc.realDate}`;
-  if(body)  body.innerHTML = `<b>Trader Takeaway:</b> ${sc.takeaway}`;
+  if(body)  body.innerHTML = `<b>Trader Takeaway:</b> ${escHtml(sc.takeaway)}`;
 
   if(deck) deck.style.display = 'none';
   if(outBox) outBox.style.display = 'flex';
@@ -974,7 +1005,7 @@ function finalizeTTGameOutcome(){
 
   showToast(
     isWin ? '🎉 Challenge Win!' : '🛑 Stopped Out',
-    `Unmasked: ${sc.realAsset} · PnL: ${isWin ? '+' : ''}$${fP(pnlUSD)} (${pnlPct.toFixed(1)}%)`,
+    `Unmasked: ${sc.realAsset} · PnL: ${pnlUSD >= 0 ? '+' : '-'}$${fP(Math.abs(pnlUSD))} (${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}%)`,
     isWin ? 'success' : 'warn',
     4000
   );
@@ -987,6 +1018,7 @@ function nextTTGameScenario(){
   TT_STATE.revealed = false;
   TT_STATE.isRevealing = false;
   TT_STATE.revealStep = 0;
+  TT_STATE.lastOutcome = null;
 
   const outBox = document.getElementById('ttOutcomeBox');
   if(outBox) outBox.style.display = 'none';
@@ -1002,20 +1034,27 @@ function nextTTGameScenario(){
 }
 
 function shareTTGamePnL(){
-  const sc = TT_SCENARIOS[TT_STATE.scenarioIdx];
-  const pre = generateTTCandles(sc.baseP, sc.preDeltas);
-  const future = generateTTCandles(pre[pre.length - 1].c, sc.revealDeltas);
-  const entryP = pre[pre.length - 1].c;
-  const exitP = future[future.length - 1].c;
-  const rawPct = ((exitP - entryP) / entryP) * 100;
-  const pnlPct = TT_STATE.side === 'long' ? rawPct : -rawPct;
-  const betAmt = TT_STATE.bet === 'max' ? TT_STATE.bankroll : Math.min(TT_STATE.bet, TT_STATE.bankroll);
-  const pnlUSD = (pnlPct / 100) * betAmt;
+  const out = TT_STATE.lastOutcome;
+  const sc = out ? out.sc : TT_SCENARIOS[TT_STATE.scenarioIdx];
+  let entryP, exitP, pnlPct, pnlUSD, betAmt, side;
+  if(out){
+    ({ entryP, exitP, pnlPct, pnlUSD, betAmt, side } = out);
+  } else {
+    const pre = generateTTCandles(sc.baseP, sc.preDeltas);
+    const future = generateTTCandles(pre[pre.length - 1].c, sc.revealDeltas);
+    entryP = pre[pre.length - 1].c;
+    exitP = future[future.length - 1].c;
+    const rawPct = ((exitP - entryP) / entryP) * 100;
+    side = TT_STATE.side;
+    pnlPct = side === 'long' ? rawPct : -rawPct;
+    betAmt = TT_STATE.bet === 'max' ? TT_STATE.bankroll : Math.min(TT_STATE.bet, TT_STATE.bankroll);
+    pnlUSD = (pnlPct / 100) * betAmt;
+  }
 
   const challengeTrade = {
     symbol: sc.realAsset.split(' ')[0],
     name: `${sc.realAsset} (Time Travel Challenge #${sc.id})`,
-    side: TT_STATE.side,
+    side,
     entryPrice: entryP,
     exitPrice: exitP,
     pnlPct,
@@ -1204,7 +1243,7 @@ function renderPatternGuide(filterCat = 'all', searchTerm = '', highlightId = ''
   if(!list.length){
     grid.innerHTML = `
       <div style="grid-column:1/-1;text-align:center;padding:40px 20px;color:var(--text3);font-family:'Share Tech Mono',monospace;">
-        🔍 No chart patterns found matching "${escapeHTML(searchTerm)}". Try searching "Flag", "Cross", "Triangle", or "Reversal".
+        🔍 No chart patterns found matching "${escHtml(searchTerm)}". Try searching "Flag", "Cross", "Triangle", or "Reversal".
       </div>
     `;
     return;
@@ -1650,6 +1689,10 @@ const LivePriceEngine = {
   wlPollTimer: null,
   reconnectAttempts: 0,
   reconnectTimer: null,
+  krakenReconnectTimer: null,
+  _lastCgWlPoll: 0,
+  _wlPolling: false,
+  _activePolling: false,
   isConnected: false,
   renderScheduled: false,
 
@@ -1662,31 +1705,29 @@ const LivePriceEngine = {
     if(this.fallbackTimer) clearInterval(this.fallbackTimer);
     if(this.wlPollTimer) clearInterval(this.wlPollTimer);
     if(this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    if(this.krakenReconnectTimer) clearTimeout(this.krakenReconnectTimer);
+    this.microTickTimer = null;
+    this.fallbackTimer = null;
+    this.wlPollTimer = null;
+    this.reconnectTimer = null;
+    this.krakenReconnectTimer = null;
     if(this.cbWs){
       try {
-        if(this.cbWs.readyState === WebSocket.OPEN){
-          this.cbWs.close();
-        } else {
-          this.cbWs.onopen = null;
-          this.cbWs.onmessage = null;
-          this.cbWs.onerror = null;
-          this.cbWs.onclose = null;
-          try { this.cbWs.close(); } catch(e){}
-        }
+        this.cbWs.onopen = null;
+        this.cbWs.onmessage = null;
+        this.cbWs.onerror = null;
+        this.cbWs.onclose = null;
+        this.cbWs.close();
       } catch(e){}
       this.cbWs = null;
     }
     if(this.krakenWs){
       try {
-        if(this.krakenWs.readyState === WebSocket.OPEN){
-          this.krakenWs.close();
-        } else {
-          this.krakenWs.onopen = null;
-          this.krakenWs.onmessage = null;
-          this.krakenWs.onerror = null;
-          this.krakenWs.onclose = null;
-          try { this.krakenWs.close(); } catch(e){}
-        }
+        this.krakenWs.onopen = null;
+        this.krakenWs.onmessage = null;
+        this.krakenWs.onerror = null;
+        this.krakenWs.onclose = null;
+        this.krakenWs.close();
       } catch(e){}
       this.krakenWs = null;
     }
@@ -1830,7 +1871,9 @@ const LivePriceEngine = {
           const data = JSON.parse(event.data);
           if(Array.isArray(data) && data[1] && data[1].c){
             const pair = data[3] || '';
-            const sym = pair.startsWith('XBT') ? 'BTC' : pair.split('/')[0].replace(/^X/, '');
+            const rawBase = pair.split('/')[0].toUpperCase();
+            const KRAKEN_BASE_MAP = { XBT: 'BTC', XXBT: 'BTC', XDG: 'DOGE', XETH: 'ETH', XXRP: 'XRP', XLTC: 'LTC', XXLM: 'XLM' };
+            const sym = KRAKEN_BASE_MAP[rawBase] || rawBase;
             const p = parseFloat(data[1].c[0]);
             const o = parseFloat(data[1].o[0]);
             if(p > 0){
@@ -1841,7 +1884,12 @@ const LivePriceEngine = {
       };
       this.krakenWs.onerror = () => {};
       this.krakenWs.onclose = () => {
-        setTimeout(() => this.connectKraken(), 6000);
+        if(!this._initialized) return;
+        if(this.krakenReconnectTimer) clearTimeout(this.krakenReconnectTimer);
+        this.krakenReconnectTimer = setTimeout(() => {
+          this.krakenReconnectTimer = null;
+          if(this._initialized) this.connectKraken();
+        }, 6000);
       };
     } catch(e) {}
   },
@@ -2154,20 +2202,24 @@ const LivePriceEngine = {
   startFallbackMonitor(){
     if(this.fallbackTimer) clearInterval(this.fallbackTimer);
     this.fallbackTimer = setInterval(() => {
-      if(Date.now() - this.lastTickTime >= 1400){
+      if(document.hidden) return;
+      if(Date.now() - this.lastTickTime >= 3500){
         this.pollActiveCoin();
       }
-    }, 1500);
+    }, 3000);
 
     if(this.wlPollTimer) clearInterval(this.wlPollTimer);
     this.wlPollTimer = setInterval(() => {
+      if(document.hidden) return;
       this.pollWatchlist();
-    }, 3500);
+    }, 8000);
   },
 
   async pollActiveCoin(){
+    if(this._activePolling) return;
     const sym = (ST.coin.symbol || this.activeSym || 'BTC').toUpperCase();
     if(!sym) return;
+    this._activePolling = true;
     try {
       if(await hasCoinbaseUSD(sym)){
         const cbRes = await fetch(`https://api.coinbase.com/v2/prices/${sym}-USD/spot?t=${Date.now()}`).catch(()=>null);
@@ -2184,71 +2236,79 @@ const LivePriceEngine = {
       }
       const p = await fetchCCPrice(sym, ST.coin.id);
       if(p && p.price > 0){
-        this.handleTick(sym, p.price, p.change ? (p.price / (1 + p.change / 100)) : null, null, true);
+        this.handleTick(sym, p.price, p.change ? (p.price / (1 + p.change / 100)) : null, null, true, 1);
       }
     } catch(e){}
+    finally { this._activePolling = false; }
   },
 
   async pollWatchlist(){
-    if(!ST.wl || !ST.wl.length) return;
-    
-    // 1. Separate coins into Kraken-supported coins vs other coins
-    const krakenCoins = [];
-    const otherCoins = [];
+    if(this._wlPolling || !ST.wl || !ST.wl.length) return;
+    this._wlPolling = true;
+    try {
+      // 1. Separate coins into Kraken-supported coins vs other coins
+      const krakenCoins = [];
+      const otherCoins = [];
 
-    ST.wl.forEach(c => {
-      const sym = (CC_SYM[c.id] || c.symbol || '').toUpperCase();
-      if(KRAKEN_PAIRS[sym]){
-        krakenCoins.push({ coin: c, sym, pair: KRAKEN_PAIRS[sym] });
-      } else {
-        otherCoins.push(c);
-      }
-    });
-
-    // 2. Query Kraken batch only with guaranteed valid pairs
-    if(krakenCoins.length > 0){
-      try {
-        const query = krakenCoins.map(k => k.pair).join(',');
-        const res = await fetch(`https://api.kraken.com/0/public/Ticker?pair=${query}`);
-        if(res.ok){
-          const json = await res.json();
-          const result = json.result || {};
-          krakenCoins.forEach(({ coin: c, sym, pair }) => {
-            const matchKey = Object.keys(result).find(k => k === pair || k.includes(sym));
-            if(matchKey && result[matchKey]){
-              const d = result[matchKey];
-              const p = parseFloat(d.c[0]);
-              const o = parseFloat(d.o);
-              if(p > 0){
-                this.handleTick(sym, p, o, null, true);
-              }
-            }
-          });
+      ST.wl.forEach(c => {
+        const sym = (CC_SYM[c.id] || c.symbol || '').toUpperCase();
+        if(KRAKEN_PAIRS[sym]){
+          krakenCoins.push({ coin: c, sym, pair: KRAKEN_PAIRS[sym] });
+        } else {
+          otherCoins.push(c);
         }
-      } catch(e){}
-    }
+      });
 
-    // 3. For any other coins, query CoinGecko Simple Price in one consolidated batch
-    if(otherCoins.length > 0){
-      try {
-        const ids = otherCoins.map(c => c.id || Object.keys(CC_SYM).find(k => CC_SYM[k].toUpperCase() === (c.symbol||'').toUpperCase()) || c.symbol?.toLowerCase()).filter(Boolean).join(',');
-        if(ids){
-          const cgRes = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true`);
-          if(cgRes.ok){
-            const cgJson = await cgRes.json();
-            otherCoins.forEach(c => {
-              const id = c.id || Object.keys(CC_SYM).find(k => CC_SYM[k].toUpperCase() === (c.symbol||'').toUpperCase()) || c.symbol?.toLowerCase();
-              if(cgJson[id] && cgJson[id].usd > 0){
-                const p = cgJson[id].usd;
-                const chg = cgJson[id].usd_24h_change || 0;
-                const sym = (c.symbol || '').toUpperCase();
-                const open24h = chg ? (p / (1 + chg / 100)) : null;
-                this.handleTick(sym, p, open24h, null, true);
+      // 2. Query Kraken batch only with guaranteed valid pairs (openPriority=1 so Coinbase rolling 24h stays stable)
+      if(krakenCoins.length > 0){
+        try {
+          const query = krakenCoins.map(k => k.pair).join(',');
+          const res = await fetch(`https://api.kraken.com/0/public/Ticker?pair=${query}`);
+          if(res.ok){
+            const json = await res.json();
+            const result = json.result || {};
+            krakenCoins.forEach(({ coin: c, sym, pair }) => {
+              const matchKey = Object.keys(result).find(k => k === pair || k.includes(sym));
+              if(matchKey && result[matchKey]){
+                const d = result[matchKey];
+                const p = parseFloat(d.c[0]);
+                const o = parseFloat(d.o);
+                if(p > 0){
+                  this.handleTick(sym, p, o, null, true, 1);
+                }
               }
             });
           }
-        }
-      } catch(e){}
+        } catch(e){}
+      }
+
+      // 3. For any non-Kraken coins, throttle CoinGecko batch polling to every 30s and respect rate-limit cooldown
+      if(otherCoins.length > 0 && Date.now() > _cgCooldownUntil && (Date.now() - this._lastCgWlPoll >= 30000)){
+        this._lastCgWlPoll = Date.now();
+        try {
+          const ids = otherCoins.map(c => c.id || Object.keys(CC_SYM).find(k => CC_SYM[k].toUpperCase() === (c.symbol||'').toUpperCase()) || c.symbol?.toLowerCase()).filter(Boolean).join(',');
+          if(ids){
+            const cgRes = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true`);
+            if(cgRes.status === 429){
+              _cgCooldownUntil = Date.now() + 60000;
+            } else if(cgRes.ok){
+              const cgJson = await cgRes.json();
+              otherCoins.forEach(c => {
+                const id = c.id || Object.keys(CC_SYM).find(k => CC_SYM[k].toUpperCase() === (c.symbol||'').toUpperCase()) || c.symbol?.toLowerCase();
+                if(cgJson[id] && cgJson[id].usd > 0){
+                  const p = cgJson[id].usd;
+                  const chg = cgJson[id].usd_24h_change || 0;
+                  const sym = (c.symbol || '').toUpperCase();
+                  const open24h = chg ? (p / (1 + chg / 100)) : null;
+                  this.handleTick(sym, p, open24h, null, true, 1);
+                }
+              });
+            }
+          }
+        } catch(e){}
+      }
+    } finally {
+      this._wlPolling = false;
     }
   }
 };
@@ -2308,12 +2368,14 @@ async function loadPrices(){
 
     // 2. CoinGecko simple price batch for coins not on Kraken or with price == 0
     const needCg = ST.wl.filter(c => !c.price || c.price === 0);
-    if(needCg.length > 0){
+    if(needCg.length > 0 && Date.now() > _cgCooldownUntil){
       try{
         const ids = needCg.map(c => c.id || Object.keys(CC_SYM).find(k => CC_SYM[k].toUpperCase() === (c.symbol||'').toUpperCase()) || c.symbol?.toLowerCase()).filter(Boolean).join(',');
         if(ids){
           const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true&include_market_cap=true&include_24hr_vol=true`);
-          if(res.ok){
+          if(res.status === 429){
+            _cgCooldownUntil = Date.now() + 60000;
+          } else if(res.ok){
             const json = await res.json();
             needCg.forEach(c => {
               const id = c.id || Object.keys(CC_SYM).find(k => CC_SYM[k].toUpperCase() === (c.symbol||'').toUpperCase()) || c.symbol?.toLowerCase();
@@ -2515,7 +2577,9 @@ const KRAKEN_INTERVAL = {
   'max': 10080
 };
 
+let _chartReqId = 0;
 async function loadChart(id, days) {
+  const reqId = ++_chartReqId;
   const loadEl = document.getElementById('cLoad');
   if(loadEl) loadEl.style.display = 'flex';
   ST.candles = [];
@@ -2751,6 +2815,8 @@ async function loadChart(id, days) {
       }
     }
 
+    if (reqId !== _chartReqId) return;
+
     if (!candles || !candles.length) {
       throw new Error('no_candles_returned');
     }
@@ -2774,6 +2840,7 @@ async function loadChart(id, days) {
     ST.zoom = { s: 0, r: ST.candles.length };
     renderChart();
   } catch(err) {
+    if (reqId !== _chartReqId) return;
     console.warn('loadChart graceful fallback to synthCandles:', err);
     setDot('ok');
     ST.chartSource = 'Est. Preview';
@@ -2781,7 +2848,7 @@ async function loadChart(id, days) {
     synthCandles();
     renderChart();
   } finally {
-    if(loadEl) loadEl.style.display = 'none';
+    if(reqId === _chartReqId && loadEl) loadEl.style.display = 'none';
   }
 }
 
@@ -2898,8 +2965,33 @@ const FallbackMarketEngine = {
       try {
         const res = await fetch('https://api.coinpaprika.com/v1/tickers');
         if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data) && data.length > 0) {
+          const rawData = await res.json();
+          if (Array.isArray(rawData) && rawData.length > 0) {
+            // Compact ticker entries before caching in localStorage to stay well under storage quota
+            const data = rawData.map(t => {
+              const u = t.quotes?.USD || {};
+              return {
+                id: t.id,
+                name: t.name,
+                symbol: t.symbol,
+                rank: t.rank,
+                total_supply: t.total_supply,
+                max_supply: t.max_supply,
+                first_data_at: t.first_data_at,
+                quotes: {
+                  USD: {
+                    price: u.price,
+                    percent_change_24h: u.percent_change_24h,
+                    percent_change_7d: u.percent_change_7d,
+                    percent_change_30d: u.percent_change_30d,
+                    market_cap: u.market_cap,
+                    volume_24h: u.volume_24h,
+                    ath_price: u.ath_price,
+                    ath_date: u.ath_date
+                  }
+                }
+              };
+            });
             this._tickers = data;
             this._lastFetch = Date.now();
             StorageCache.set('paprika_tickers', data, 1800000); // 30 min cache
@@ -3113,8 +3205,6 @@ const FallbackMarketEngine = {
       name: t.name,
       symbol: t.symbol,
       market_cap_rank: t.rank,
-      circulating_supply: t.total_supply,
-      max_supply: t.max_supply,
       genesis_date: t.first_data_at,
       market_data: {
         current_price: { usd: u.price },
@@ -3125,6 +3215,8 @@ const FallbackMarketEngine = {
         ath_date: { usd: u.ath_date },
         market_cap: { usd: u.market_cap },
         total_volume: { usd: u.volume_24h },
+        circulating_supply: t.total_supply,
+        max_supply: t.max_supply,
         high_24h: { usd: u.price ? u.price * 1.02 : null },
         low_24h: { usd: u.price ? u.price * 0.98 : null }
       }
@@ -3246,7 +3338,7 @@ async function doSearch(q){
     }).slice(0, 10);
 
     if (!sorted.length) {
-      dd.innerHTML = `<div class="sd-msg">No results for "${esc(q)}"</div>`;
+      dd.innerHTML = `<div class="sd-msg">No results for "${escHtml(q)}"</div>`;
       return;
     }
 
@@ -3309,23 +3401,26 @@ async function doSearch(q){
 
     dd.innerHTML = `<div class="sd-hdr"><span>${sorted.length} results</span><span>Click to view chart</span></div>` +
       sorted.map(c => {
-        const sym = c.symbol;
+        const sym = c.symbol || '';
         const d = priceMap[c.id] || priceMap[sym] || {};
         const inW = inWL.has(sym);
         const col = rc(sym);
-        const img = c.thumb
-          ? `<img class="sd-img" src="${c.thumb}" alt="" onerror="this.outerHTML='<div class=sd-fb style=background:${col}22;color:${col};>${sym.substring(0,3)}</div>'">`
-          : `<div class="sd-fb" style="background:${col}22;color:${col};">${sym.substring(0,3)}</div>`;
+        const abbr = escHtml(sym.substring(0, 3));
+        const safeThumb = safeUrl(c.thumb);
+        const img = safeThumb
+          ? `<img class="sd-img" src="${escHtml(safeThumb)}" alt="" onerror="this.outerHTML='<div class=sd-fb style=background:${col}22;color:${col};>${abbr}</div>'">`
+          : `<div class="sd-fb" style="background:${col}22;color:${col};">${abbr}</div>`;
         const price = d.price;
         const change = d.change;
         const coinId = c.id || sym.toLowerCase();
+        const safeName = c.name || sym;
         return `<div class="sd-r">
           <div style="display:flex;align-items:center;gap:9px;flex:1;min-width:0;cursor:pointer;"
-               onclick="selectCoin('${coinId}','${esc(c.name||sym)}','${sym}','${c.thumb||''}',${price||0});clearSearch();">
+               onclick="selectCoin('${escJs(coinId)}','${escJs(safeName)}','${escJs(sym)}','${escJs(safeThumb)}',${Number(price)||0});clearSearch();">
             ${img}
             <div class="sd-info">
-              <div class="sd-name">${esc(c.name||sym)}</div>
-              <div class="sd-sym">${sym}</div>
+              <div class="sd-name">${escHtml(safeName)}</div>
+              <div class="sd-sym">${escHtml(sym)}</div>
             </div>
             <div class="sd-right">
               ${price ? `<span class="sd-price">$${fP(price)}</span>` : ''}
@@ -3333,7 +3428,7 @@ async function doSearch(q){
             </div>
           </div>
           <button class="sd-add${inW?' done':''}"
-                  onclick="sbAddWL('${coinId}','${esc(c.name||sym)}','${sym}','${c.thumb||''}',this)">
+                  onclick="sbAddWL('${escJs(coinId)}','${escJs(safeName)}','${escJs(sym)}','${escJs(safeThumb)}',this)">
             ${inW?'✓ Added':'+ WL'}
           </button>
         </div>`;
@@ -3358,7 +3453,9 @@ async function sbAddWL(id,name,sym,img,btn){
 }
 
 /* ══════════════════ COIN SELECT & WATCHLIST ══════════════════ */
+let _coinReqId = 0;
 async function selectCoin(id, name, sym, img, knownPrice, knownMcap){
+  const coinReq = ++_coinReqId;
   clearSearch();
   const tmRes = document.getElementById('tmResult');
   if(tmRes){ tmRes.classList.remove('show'); tmRes.innerHTML=''; }
@@ -3401,6 +3498,7 @@ async function selectCoin(id, name, sym, img, knownPrice, knownMcap){
   // Background fetch fresh price if needed
   try{
     const p = await fetchCCPrice(ccSym, id);
+    if(coinReq !== _coinReqId) return;
     if(p && p.price > 0){
       Object.assign(ST.coin, p);
       if(!ST.coin.image && img) ST.coin.image = img;
@@ -3419,11 +3517,13 @@ async function selectCoin(id, name, sym, img, knownPrice, knownMcap){
     }
   }catch(e){ console.warn('selectCoin price fetch failed:', e); }
 
+  if(coinReq !== _coinReqId) return;
+
   // Load dedicated mini charts for the newly selected coin
   loadMiniCharts(id, ccSym, true);
 
   await loadChart(id, ST.tf);
-  saveState();
+  if(coinReq === _coinReqId) saveState();
 }
 
 async function addToWL(id, name, sym, img){
@@ -3458,13 +3558,15 @@ function renderWL(prev){
     const on=c.id===ST.coin.id?' on':'',col=rc(c.symbol||'');
     const sign=c.change>=0?'+':'',cls=c.change>=0?'pos':'neg';
     const fl=prev&&prev[c.id]&&c.price>0?(c.price>prev[c.id]?' flash-up':c.price<prev[c.id]?' flash-down':''):'';
-    const img=c.image?`<img class="cc-img" src="${c.image}" alt="" onerror="this.outerHTML='<div class=cc-fb style=background:${col}22;color:${col};>${(c.symbol||'?').substring(0,3)}</div>'">`:`<div class="cc-fb" style="background:${col}22;color:${col};">${(c.symbol||'?').substring(0,3)}</div>`;
-    return`<div class="cc${on}${fl}" data-sym="${(c.symbol||'').toUpperCase()}" onclick="selectCoinByIdx(${i})">${img}
-      <div class="cc-info"><div class="cc-name">${c.name}</div><div class="cc-sym">${c.symbol||''}/USD</div></div>
-      <div class="cc-r"><div class="cc-price">${c.price?'$'+fP(c.price):'—'}</div><div class="cc-chg ${cls}">${c.price?sign+c.change.toFixed(2)+'%':'—'}</div></div>
-      <button class="cc-rm" onclick="removeFromWL('${c.id}',event)">✕</button>
+    const abbr=escHtml((c.symbol||'?').substring(0,3));
+    const safeImg=safeUrl(c.image);
+    const img=safeImg?`<img class="cc-img" src="${escHtml(safeImg)}" alt="" onerror="this.outerHTML='<div class=cc-fb style=background:${col}22;color:${col};>${abbr}</div>'">`:`<div class="cc-fb" style="background:${col}22;color:${col};">${abbr}</div>`;
+    return`<div class="cc${on}${fl}" data-sym="${escHtml((c.symbol||'').toUpperCase())}" onclick="selectCoinByIdx(${i})">${img}
+      <div class="cc-info"><div class="cc-name">${escHtml(c.name||c.symbol||'')}</div><div class="cc-sym">${escHtml(c.symbol||'')}/USD</div></div>
+      <div class="cc-r"><div class="cc-price">${c.price?'$'+fP(c.price):'—'}</div><div class="cc-chg ${cls}">${c.price?sign+(c.change||0).toFixed(2)+'%':'—'}</div></div>
+      <button class="cc-rm" onclick="removeFromWL('${escJs(c.id)}',event)">✕</button>
       <button class="cc-info-btn"
-        data-id="${c.id}" data-name="${esc(c.name)}" data-sym="${c.symbol||''}" data-img="${esc(c.image||'')}"
+        data-id="${escHtml(c.id)}" data-name="${escHtml(c.name)}" data-sym="${escHtml(c.symbol||'')}" data-img="${escHtml(safeImg)}"
         onmouseenter="cipHover(this)" onmouseleave="hideCoinInfo()"
         onclick="event.stopPropagation()">ℹ info</button>
     </div>`;
@@ -3542,39 +3644,44 @@ function updateHdr(c, oldPrice){
 async function loadTrending(){
   const trEl = document.getElementById('trList');
   if(!trEl) return;
-  try{
-    // Try CoinGecko open trending endpoint
-    const res = await fetch('https://api.coingecko.com/api/v3/search/trending', {
-      headers:{'Accept':'application/json'}
-    });
-    if(res.ok){
-      const json = await res.json();
-      const rawCoins = (json.coins || []).map(item => item.item || {});
-      // Filter out obscure meme tokens: prioritize coins with top 300 market cap
-      const reputable = rawCoins
-        .filter(c => c.market_cap_rank && c.market_cap_rank > 0 && c.market_cap_rank <= 300)
-        .sort((a, b) => (a.market_cap_rank || 9999) - (b.market_cap_rank || 9999));
-      
-      const coins = reputable.length >= 3 ? reputable.slice(0, 7) : rawCoins.slice(0, 7);
-      if(coins.length > 0){
-        trEl.innerHTML = coins.map((c, i) => {
-          const sym = (c.symbol || '').toUpperCase();
-          const img = c.thumb || c.small || '';
-          const ch = c.data?.price_change_percentage_24h?.usd;
-          const id = c.id || sym.toLowerCase();
-          return `<div class="tr-r" onclick="selectCoin('${id}','${esc(c.name||sym)}','${sym}','${img}')">
-            <span class="tr-n">${i+1}</span>
-            <img class="tr-img" src="${img}" alt="" onerror="this.style.display='none'">
-            <span class="tr-name">${esc(c.name||sym)}</span>
-            <span class="tr-sym">${sym}</span>
-            ${ch!=null?`<span class="tr-f ${ch>=0?'pos':'neg'}">${ch>=0?'▲':'▼'}${Math.abs(ch).toFixed(1)}%</span>`:''}
-          </div>`;
-        }).join('');
-        return;
+  if(Date.now() > _cgCooldownUntil){
+    try{
+      // Try CoinGecko open trending endpoint
+      const res = await fetch('https://api.coingecko.com/api/v3/search/trending', {
+        headers:{'Accept':'application/json'}
+      });
+      if(res.status === 429){
+        _cgCooldownUntil = Date.now() + 60000;
+      } else if(res.ok){
+        const json = await res.json();
+        const rawCoins = (json.coins || []).map(item => item.item || {});
+        // Filter out obscure meme tokens: prioritize coins with top 300 market cap
+        const reputable = rawCoins
+          .filter(c => c.market_cap_rank && c.market_cap_rank > 0 && c.market_cap_rank <= 300)
+          .sort((a, b) => (a.market_cap_rank || 9999) - (b.market_cap_rank || 9999));
+        
+        const coins = reputable.length >= 3 ? reputable.slice(0, 7) : rawCoins.slice(0, 7);
+        if(coins.length > 0){
+          trEl.innerHTML = coins.map((c, i) => {
+            const sym = (c.symbol || '').toUpperCase();
+            const img = safeUrl(c.thumb || c.small || '');
+            const ch = c.data?.price_change_percentage_24h?.usd;
+            const id = c.id || sym.toLowerCase();
+            const nm = c.name || sym;
+            return `<div class="tr-r" onclick="selectCoin('${escJs(id)}','${escJs(nm)}','${escJs(sym)}','${escJs(img)}')">
+              <span class="tr-n">${i+1}</span>
+              <img class="tr-img" src="${escHtml(img)}" alt="" onerror="this.style.display='none'">
+              <span class="tr-name">${escHtml(nm)}</span>
+              <span class="tr-sym">${escHtml(sym)}</span>
+              ${ch!=null?`<span class="tr-f ${ch>=0?'pos':'neg'}">${ch>=0?'▲':'▼'}${Math.abs(ch).toFixed(1)}%</span>`:''}
+            </div>`;
+          }).join('');
+          return;
+        }
       }
+    }catch(e){
+      console.warn('Trending CoinGecko notice:', e);
     }
-  }catch(e){
-    console.warn('Trending CoinGecko notice:', e);
   }
 
   // Fallback to top watchlist tokens
@@ -3583,12 +3690,13 @@ async function loadTrending(){
     trEl.innerHTML = sorted.map((c, i) => {
       const sym = (c.symbol || '').toUpperCase();
       const ch = c.change;
-      const img = c.image || `https://assets.coincap.io/assets/icons/${sym.toLowerCase()}@2x.png`;
-      return `<div class="tr-r" onclick="selectCoin('${c.id}','${esc(c.name||sym)}','${sym}','${img}',${c.price||0})">
+      const img = safeUrl(c.image || `https://assets.coincap.io/assets/icons/${sym.toLowerCase()}@2x.png`);
+      const nm = c.name || sym;
+      return `<div class="tr-r" onclick="selectCoin('${escJs(c.id)}','${escJs(nm)}','${escJs(sym)}','${escJs(img)}',${Number(c.price)||0})">
         <span class="tr-n">${i+1}</span>
-        <img class="tr-img" src="${img}" alt="" onerror="this.style.display='none'">
-        <span class="tr-name">${esc(c.name||sym)}</span>
-        <span class="tr-sym">${sym}</span>
+        <img class="tr-img" src="${escHtml(img)}" alt="" onerror="this.style.display='none'">
+        <span class="tr-name">${escHtml(nm)}</span>
+        <span class="tr-sym">${escHtml(sym)}</span>
         ${ch!=null?`<span class="tr-f ${ch>=0?'pos':'neg'}">${ch>=0?'▲':'▼'}${Math.abs(ch).toFixed(1)}%</span>`:''}
       </div>`;
     }).join('');
@@ -3617,6 +3725,11 @@ async function loadTicker(){
         "DOGE": "dogecoin", "XRP": "ripple", "AVAX": "avalanche-2", "DOT": "polkadot",
         "LINK": "chainlink", "LTC": "litecoin", "UNI": "uniswap", "NEAR": "near", "ATOM": "cosmos"
       };
+      const nameMap = {
+        "BTC": "Bitcoin", "ETH": "Ethereum", "SOL": "Solana", "ADA": "Cardano",
+        "DOGE": "Dogecoin", "XRP": "XRP", "AVAX": "Avalanche", "DOT": "Polkadot",
+        "LINK": "Chainlink", "LTC": "Litecoin", "UNI": "Uniswap", "NEAR": "NEAR Protocol", "ATOM": "Cosmos"
+      };
 
       // If the ticker is already populated with live coin items and scrolling, DO NOT wipe innerHTML!
       // Wiping innerHTML resets the CSS translate3d animation back to 0%, causing the bar to glitch and restart!
@@ -3638,14 +3751,15 @@ async function loadTicker(){
       for(const [k, v] of Object.entries(result)){
         const sym = symbols[k] || k.replace('USD', '');
         const cid = idMap[sym] || sym.toLowerCase();
+        const cname = nameMap[sym] || sym;
         const p = parseFloat(v.c[0]);
         const o = parseFloat(v.o);
         const chg = o > 0 ? ((p - o) / o) * 100 : 0;
         const p_str = '$' + fP(p);
         const pos_neg = chg >= 0 ? 'pos' : 'neg';
         const sign = chg >= 0 ? '+' : '';
-        items.push(`<div class="ti" data-ticker-sym="${sym}" style="cursor:pointer;" onclick="selectCoin('${cid}','${sym}','${sym}','',${p||0})">
-          <b>${sym}</b> ${p_str}
+        items.push(`<div class="ti" data-ticker-sym="${escHtml(sym)}" style="cursor:pointer;" onclick="selectCoin('${escJs(cid)}','${escJs(cname)}','${escJs(sym)}','',${Number(p)||0})">
+          <b>${escHtml(sym)}</b> ${p_str}
           <span class="${pos_neg}">${sign}${chg.toFixed(2)}%</span>
         </div>`);
       }
@@ -3675,8 +3789,8 @@ async function loadTicker(){
       const p = c.price;
       const pos_neg = ch >= 0 ? 'pos' : 'neg';
       const sign = ch >= 0 ? '+' : '';
-      return `<div class="ti" data-ticker-sym="${sym}" style="cursor:pointer;" onclick="selectCoin('${c.id}','${esc(c.name||sym)}','${sym}','${c.image||''}',${p||0})">
-        <b>${sym}</b> $${fP(p)}
+      return `<div class="ti" data-ticker-sym="${escHtml(sym)}" style="cursor:pointer;" onclick="selectCoin('${escJs(c.id)}','${escJs(c.name||sym)}','${escJs(sym)}','${escJs(safeUrl(c.image))}',${Number(p)||0})">
+        <b>${escHtml(sym)}</b> $${fP(p)}
         <span class="${pos_neg}">${sign}${ch.toFixed(2)}%</span>
       </div>`;
     });
@@ -3715,11 +3829,11 @@ const CG_CATS = {
   'non-fungible-tokens-nft':      'non-fungible-tokens-nft',
 };
 
-function openModal(){
+function openModal(skipFetch = false){
   document.getElementById('modalBg').classList.remove('hide');
   document.getElementById('mSrch').value='';
   ST.mb.q=''; ST.mb.page=1;
-  fetchModal();
+  if(!skipFetch) fetchModal();
 }
 function closeModal(){
   document.getElementById('modalBg').classList.add('hide');
@@ -3788,7 +3902,7 @@ async function fetchModal(){
         b.total = allCoins.length;
         const pageCoins = allCoins.slice((b.page - 1) * b.per, b.page * b.per);
         if (!pageCoins.length) {
-          tg.innerHTML = `<div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--text3);">No results found for "${esc(b.q)}"</div>`;
+          tg.innerHTML = `<div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--text3);">No results found for "${escHtml(b.q)}"</div>`;
           return;
         }
         const ids = pageCoins.map(c => c.id).join(',');
@@ -3895,7 +4009,7 @@ async function fetchModal(){
 
   if (loaded) {
     if (!b.data.length && b.q) {
-      tg.innerHTML = `<div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--text3);">No results found for "${esc(b.q)}"</div>`;
+      tg.innerHTML = `<div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--text3);">No results found for "${escHtml(b.q)}"</div>`;
       return;
     }
     const isFb = Date.now() < _cgCooldownUntil;
@@ -3953,18 +4067,21 @@ function renderModal(){
   const inWL=new Set(ST.wl.map(c=>c.id));
   document.getElementById('tGrid').innerHTML=ST.mb.data.map(c=>{
     const inW=inWL.has(c.id);
-    const col=rc(c.symbol||'');
-    const img=c.image
-      ?`<img class="tc-img" src="${c.image}" alt="" onerror="this.outerHTML='<div class=tc-fb style=background:${col}22;color:${col};>${(c.symbol||'?').substring(0,3)}</div>'">`
-      :`<div class="tc-fb" style="background:${col}22;color:${col};">${(c.symbol||'?').substring(0,3)}</div>`;
+    const sym=c.symbol||'';
+    const col=rc(sym);
+    const abbr=escHtml((sym||'?').substring(0,3));
+    const safeImg=safeUrl(c.image);
+    const img=safeImg
+      ?`<img class="tc-img" src="${escHtml(safeImg)}" alt="" onerror="this.outerHTML='<div class=tc-fb style=background:${col}22;color:${col};>${abbr}</div>'">`
+      :`<div class="tc-fb" style="background:${col}22;color:${col};">${abbr}</div>`;
     const ch=c.change;
     const chStr=ch!=null?`<span class="tc-ch ${ch>=0?'pos':'neg'}">${ch>=0?'+':''}${ch.toFixed(2)}%</span>`:'';
     return`<div class="tc${inW?' wl':''}">
       <div class="tc-t">${img}
         <div style="flex:1;min-width:0;">
-          <div class="tc-nm">${c.name}</div>
-          <div class="tc-sy">${c.symbol}</div>
-          ${c.rank?`<div class="tc-rk">#${c.rank}</div>`:''}
+          <div class="tc-nm">${escHtml(c.name||sym)}</div>
+          <div class="tc-sy">${escHtml(sym)}</div>
+          ${c.rank?`<div class="tc-rk">#${Number(c.rank)||''}</div>`:''}
         </div>
         ${chStr}
       </div>
@@ -3976,8 +4093,8 @@ function renderModal(){
         ${c.high24?`<div style="font-family:'Share Tech Mono',monospace;font-size:.6rem;color:var(--text3);text-align:right;">H: $${fP(c.high24)}<br>L: $${fP(c.low24)}</div>`:''}
       </div>
       <div class="tc-btns">
-        <button class="tc-view" onclick="selectCoin('${c.id}','${esc(c.name)}','${c.symbol}','${c.image||''}',${c.price||0});closeModal()">📊 Chart</button>
-        <button class="tc-add${inW?' done':''}" id="tadd_${c.id}" onclick="mAdd('${c.id}','${esc(c.name)}','${c.symbol}','${c.image||''}')">${inW?'✓ Watch':'+ Watch'}</button>
+        <button class="tc-view" onclick="selectCoin('${escJs(c.id)}','${escJs(c.name||sym)}','${escJs(sym)}','${escJs(safeImg)}',${Number(c.price)||0});closeModal()">📊 Chart</button>
+        <button class="tc-add${inW?' done':''}" id="tadd_${escHtml(c.id)}" onclick="mAdd('${escJs(c.id)}','${escJs(c.name||sym)}','${escJs(sym)}','${escJs(safeImg)}')">${inW?'✓ Watch':'+ Watch'}</button>
       </div>
     </div>`;
   }).join('');
@@ -4155,16 +4272,15 @@ function renderChart(){
       ctx.beginPath();
       upPts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
       [...loPts].reverse().forEach(([x,y])=>ctx.lineTo(x,y));
-      ctx.closePath(); ctx.fillStyle='rgba(100,200,255,.05)'; ctx.fill();
+      ctx.closePath(); ctx.fillStyle=isLight?'rgba(2,132,199,.07)':'rgba(100,200,255,.05)'; ctx.fill();
     }
     for(const pts of [upPts,loPts]){
-      ctx.beginPath(); ctx.strokeStyle='rgba(100,200,255,.45)'; ctx.lineWidth=1; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.strokeStyle=isLight?'rgba(2,132,199,.65)':'rgba(100,200,255,.45)'; ctx.lineWidth=1; ctx.setLineDash([]);
       pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke();
     }
-    ctx.beginPath(); ctx.strokeStyle='rgba(100,200,255,.2)'; ctx.lineWidth=.8; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.strokeStyle=isLight?'rgba(2,132,199,.38)':'rgba(100,200,255,.2)'; ctx.lineWidth=.8; ctx.setLineDash([4,4]);
     midPts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke();
     ctx.setLineDash([]);
-    if(upPts.length){ const[,y]=upPts[upPts.length-1]; ctx.fillStyle='rgba(100,200,255,.7)'; ctx.font='8px Share Tech Mono'; ctx.textAlign='left'; ctx.fillText('BB+',W-PAD_R+5,y+3); }
   }
 
   // ── MA(20) ──
@@ -4181,9 +4297,8 @@ function renderChart(){
       pts.push([toX(i), toY(sum / P)]);
     }
     if(pts.length){
-      ctx.beginPath(); ctx.strokeStyle='rgba(255,200,0,.88)'; ctx.lineWidth=1.8; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.strokeStyle=isLight?'rgba(217,119,6,.95)':'rgba(255,200,0,.88)'; ctx.lineWidth=1.8; ctx.setLineDash([]);
       pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke();
-      const[,ly]=pts[pts.length-1]; ctx.fillStyle='rgba(255,200,0,.9)'; ctx.font='bold 8px Share Tech Mono'; ctx.textAlign='left'; ctx.fillText('MA20',W-PAD_R+5,ly+3);
     }
   }
 
@@ -4195,9 +4310,10 @@ function renderChart(){
       const vi = gi - ST.zoom.s;
       if (vi >= 0 && vi < vis.length) pts.push([toX(vi), toY(ema)]);
     }
-    ctx.beginPath(); ctx.strokeStyle='rgba(255,100,200,.88)'; ctx.lineWidth=1.8; ctx.setLineDash([]);
-    pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke();
-    const[,ly]=pts[pts.length-1]; ctx.fillStyle='rgba(255,100,200,.9)'; ctx.font='bold 8px Share Tech Mono'; ctx.textAlign='left'; ctx.fillText('EMA50',W-PAD_R+5,ly+12);
+    if(pts.length){
+      ctx.beginPath(); ctx.strokeStyle=isLight?'rgba(219,39,119,.92)':'rgba(255,100,200,.88)'; ctx.lineWidth=1.8; ctx.setLineDash([]);
+      pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke();
+    }
   }
 
   // ── VWAP ──
@@ -4209,10 +4325,33 @@ function renderChart(){
       const vi = gi - ST.zoom.s;
       if (vi >= 0 && vi < vis.length) pts.push([toX(vi), toY(cp/cv)]);
     }
-    ctx.beginPath(); ctx.strokeStyle='rgba(0,255,136,.78)'; ctx.lineWidth=1.8; ctx.setLineDash([7,4]);
-    pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke();
-    ctx.setLineDash([]);
-    const[,ly]=pts[pts.length-1]; ctx.fillStyle='rgba(0,255,136,.9)'; ctx.font='bold 8px Share Tech Mono'; ctx.textAlign='left'; ctx.fillText('VWAP',W-PAD_R+5,ly+21);
+    if(pts.length){
+      ctx.beginPath(); ctx.strokeStyle=isLight?'rgba(5,150,105,.9)':'rgba(0,255,136,.78)'; ctx.lineWidth=1.8; ctx.setLineDash([7,4]);
+      pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  // Clean non-overlapping overlay legend (top-right inside plot so price axis labels stay legible)
+  const activeOverlayLegend = [];
+  if(ST.inds.has('ma'))   activeOverlayLegend.push({ lbl: 'MA20',  col: isLight ? '#b45309' : '#ffc800' });
+  if(ST.inds.has('ema'))  activeOverlayLegend.push({ lbl: 'EMA50', col: isLight ? '#be185d' : '#ff64c8' });
+  if(ST.inds.has('bb'))   activeOverlayLegend.push({ lbl: 'BB',    col: isLight ? '#0284c7' : '#64c8ff' });
+  if(ST.inds.has('vwap')) activeOverlayLegend.push({ lbl: 'VWAP',  col: isLight ? '#047857' : '#00ff88' });
+  if(activeOverlayLegend.length){
+    ctx.save();
+    ctx.font = 'bold 8.5px Share Tech Mono';
+    ctx.textAlign = 'right';
+    let lx = W - PAD_R - 6;
+    const ly = PAD_T + 10;
+    for(let i = activeOverlayLegend.length - 1; i >= 0; i--){
+      const item = activeOverlayLegend[i];
+      const txt = '● ' + item.lbl;
+      ctx.fillStyle = item.col;
+      ctx.fillText(txt, lx, ly);
+      lx -= ctx.measureText(txt).width + 8;
+    }
+    ctx.restore();
   }
 
   // ── Price chart (Line or Candles) ──
@@ -4305,11 +4444,17 @@ function renderChart(){
       const y2 = priceToY(d.p2.price, pH);
       ctx.beginPath();
       if(d.type === 'ray'){
-        // Extend line to right edge of canvas
-        const dx = x2-x1, dy = y2-y1;
-        const t  = dx !== 0 ? (W-PAD_R-x1)/dx : 0;
-        ctx.moveTo(x1,y1);
-        ctx.lineTo(x1+dx*t, y1+dy*t);
+        // Extend ray forward in its drawn direction (right if dx > 0, left if dx < 0)
+        const dx = x2 - x1, dy = y2 - y1;
+        if(Math.abs(dx) > 0.001){
+          const targetX = dx > 0 ? (W - PAD_R) : PAD_L;
+          const t = (targetX - x1) / dx;
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(targetX, y1 + dy * t);
+        } else {
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, dy >= 0 ? pH - PAD_B : PAD_T);
+        }
       } else {
         ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
       }
@@ -4358,7 +4503,7 @@ function renderChart(){
       if(rh2 > 14) ctx.fillText('$'+fP(loP), rx+4, ry+rh2-3);
       // % range
       if(rw2 > 20 || rh2 > 14){
-        const rangePct = Math.abs((hiP-loP)/loP*100).toFixed(2);
+        const rangePct = loP > 0 ? Math.abs((hiP-loP)/loP*100).toFixed(2) : '0.00';
         ctx.textAlign='center';
         ctx.fillText(rangePct+'% range', rx+rw2/2, ry+rh2/2+4);
       }
@@ -4506,7 +4651,7 @@ function renderChart(){
     vctx.fillRect(x-vbW/2, subH-10-vh, vbW, vh);
   }
   vctx.fillStyle=axisTxtCol; vctx.font='8px Share Tech Mono'; vctx.textAlign='left';
-  vctx.fillText('VOL  Max:$'+fL(maxVol), 6, 10);
+  vctx.fillText('VOL  Max: '+fL(maxVol), 6, 10);
 
   // ── RSI sub-chart ──
   if(showRSI){
@@ -4895,10 +5040,14 @@ async function loadMiniCharts(coinId, symbol, force = false){
         '365': data365d || data30d || data7d
       };
 
-      drawMiniChart('1', _miniChartsCache[sym]['1']);
-      drawMiniChart('7', _miniChartsCache[sym]['7']);
-      drawMiniChart('30', _miniChartsCache[sym]['30']);
-      drawMiniChart('365', _miniChartsCache[sym]['365']);
+      // Only paint if this coin is still the active selected coin
+      const activeSymNow = (ST.coin?.symbol || '').toUpperCase();
+      if(activeSymNow === sym){
+        drawMiniChart('1', _miniChartsCache[sym]['1']);
+        drawMiniChart('7', _miniChartsCache[sym]['7']);
+        drawMiniChart('30', _miniChartsCache[sym]['30']);
+        drawMiniChart('365', _miniChartsCache[sym]['365']);
+      }
     }
   }catch(e){
     console.warn('loadMiniCharts notice:', e);
@@ -4989,7 +5138,7 @@ function togglePatternScanner(){
   renderChart();
   saveState();
   if(ST.showPatterns){
-    showToast('🎯 Sentry Scanner Active', 'Scanning candles for institutional patterns & confluence signals…', 'ok', 2500);
+    showToast('🎯 Sentry Scanner Active', 'Scanning candles for institutional patterns & confluence signals…', 'success', 2500);
   }
 }
 
@@ -5864,7 +6013,7 @@ function initPaperTrading(){
     const saved = localStorage.getItem('tt_paper_wallet');
     if(saved){
       const d = JSON.parse(saved);
-      if(typeof d.balance === 'number' && !isNaN(d.balance) && d.balance >= 10) SIM.balance = d.balance;
+      if(typeof d.balance === 'number' && isFinite(d.balance) && d.balance >= 0) SIM.balance = d.balance;
       if(Array.isArray(d.positions)){
         SIM.positions = d.positions;
         SIM.position = d.positions[0] || null;
@@ -5927,7 +6076,7 @@ function savePaperTrading(){
       position: SIM.position,
       history: (SIM.history || []).slice(-50)
     }));
-    localStorage.setItem('tt_paper_active', SIM.active ? '1' : '0');
+    localStorage.setItem(window.innerWidth <= 768 ? 'tt_paper_active_mobile' : 'tt_paper_active', SIM.active ? '1' : '0');
   }catch(e){}
 }
 
@@ -5977,18 +6126,18 @@ function openSimPosition(side){
 
   const inp = document.getElementById('ptAmountIn');
   let amount = parseFloat(inp?.value || '1000');
-  if(isNaN(amount) || amount < 10) amount = 1000;
+  if(!isFinite(amount) || amount < 10) amount = 1000;
 
-  if(!SIM.balance || isNaN(SIM.balance) || SIM.balance < 10){
+  if(typeof SIM.balance !== 'number' || !isFinite(SIM.balance) || SIM.balance < 0){
     SIM.balance = 10000.0;
+  }
+  if(SIM.balance < 10){
+    showToast('Insufficient Funds', 'Simulated balance is too low to open a trade. Close a position or reset your wallet to continue.', 'warn', 3500);
+    return;
   }
   if(amount > SIM.balance){
     amount = SIM.balance;
-    if(inp) inp.value = amount;
-  }
-  if(amount < 10){
-    showToast('Insufficient Funds', 'Simulated balance is too low to open a trade. Reset wallet to continue.', 'warn', 3000);
-    return;
+    if(inp) inp.value = Number(amount.toFixed(2));
   }
 
   // Get current execution price: prefer live WebSocket price, then DOM price, then latest candle, then coin price, fallback 84100
@@ -6102,7 +6251,7 @@ function closeSimPosition(posId, silent = false){
   if(!silent){
     showToast(
       pnlUSD >= 0 ? '🎉 PROFIT CLOSED! Flex Card Ready' : '🛑 TRADE CLOSED',
-      `${pos.symbol} PnL: ${pnlUSD >= 0 ? '+' : ''}$${fP(pnlUSD)} (${pnlPct.toFixed(2)}%) · Balance: $${fP(SIM.balance)}`,
+      `${pos.symbol} PnL: ${pnlUSD >= 0 ? '+' : '-'}$${fP(Math.abs(pnlUSD))} (${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%) · Balance: $${fP(SIM.balance)}`,
       pnlUSD >= 0 ? 'success' : 'warn',
       3500
     );
@@ -6170,9 +6319,10 @@ function filterWatchlistSector(btn, sector) {
     return;
   }
   const cat = catMap[sector] || '';
-  if(typeof openModal === 'function') openModal();
+  if(typeof openModal === 'function') openModal(true);
   const catBtn = Array.from(document.querySelectorAll('.m-cats .mc')).find(b => b.getAttribute('onclick')?.includes(cat));
   if(catBtn && typeof setMCat === 'function') setMCat(catBtn, cat);
+  else if(typeof fetchModal === 'function') fetchModal();
 }
 
 function openTradeHistoryModal(){
@@ -6219,8 +6369,8 @@ function openTradeHistoryModal(){
         const pct = p.side === 'long' ? ((mp - p.entryPrice) / p.entryPrice) * 100 : ((p.entryPrice - mp) / p.entryPrice) * 100;
         const usd = (pct / 100) * p.amountUSD;
         return `<div class="pt-hist-row">
-          <div class="pt-hr-left"><span class="pt-hr-side ${p.side}">${p.side.toUpperCase()}</span><strong>${p.symbol}</strong> <span class="pt-hr-meta">$${fP(p.amountUSD)} @ $${fP(p.entryPrice)}</span></div>
-          <div class="pt-hr-right"><span class="${usd>=0?'pos':'neg'}">${usd>=0?'+':'-'}$${fP(Math.abs(usd))} (${pct>=0?'+':''}${pct.toFixed(2)}%)</span><button class="pt-hr-close" onclick="closeSimPosition('${p.id}');openTradeHistoryModal();">Close</button></div>
+          <div class="pt-hr-left"><span class="pt-hr-side ${p.side==='short'?'short':'long'}">${escHtml((p.side||'long').toUpperCase())}</span><strong>${escHtml(p.symbol)}</strong> <span class="pt-hr-meta">$${fP(p.amountUSD)} @ $${fP(p.entryPrice)}</span></div>
+          <div class="pt-hr-right"><span class="${usd>=0?'pos':'neg'}">${usd>=0?'+':'-'}$${fP(Math.abs(usd))} (${pct>=0?'+':''}${pct.toFixed(2)}%)</span><button class="pt-hr-close" onclick="closeSimPosition('${escJs(p.id)}');openTradeHistoryModal();">Close</button></div>
         </div>`;
       }).join('');
     }
@@ -6230,8 +6380,8 @@ function openTradeHistoryModal(){
         const dt = t.exitTime ? new Date(t.exitTime).toLocaleDateString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
         const win = (t.pnlUSD || 0) >= 0;
         return `<div class="pt-hist-row">
-          <div class="pt-hr-left"><span class="pt-hr-side ${t.side}">${t.side.toUpperCase()}</span><strong>${t.symbol}</strong> <span class="pt-hr-meta">$${fP(t.entryPrice)} → $${fP(t.exitPrice)} · ${dt}</span></div>
-          <div class="pt-hr-right"><span class="${win?'pos':'neg'}">${win?'+':'-'}$${fP(Math.abs(t.pnlUSD||0))} (${(t.pnlPct||0)>=0?'+':''}${(t.pnlPct||0).toFixed(2)}%)</span><button class="pt-hr-card" onclick="closeTradeHistoryModal();openPnLModalById('${t.id}');">📸</button></div>
+          <div class="pt-hr-left"><span class="pt-hr-side ${t.side==='short'?'short':'long'}">${escHtml((t.side||'long').toUpperCase())}</span><strong>${escHtml(t.symbol)}</strong> <span class="pt-hr-meta">$${fP(t.entryPrice)} → $${fP(t.exitPrice)} · ${escHtml(dt)}</span></div>
+          <div class="pt-hr-right"><span class="${win?'pos':'neg'}">${win?'+':'-'}$${fP(Math.abs(t.pnlUSD||0))} (${(t.pnlPct||0)>=0?'+':''}${(t.pnlPct||0).toFixed(2)}%)</span><button class="pt-hr-card" onclick="closeTradeHistoryModal();openPnLModalById('${escJs(t.id)}');">📸</button></div>
         </div>`;
       }).join('');
     }
@@ -6305,16 +6455,16 @@ function updateSimUI(){
         card.id = `ptCard_${pos.id}`;
         card.setAttribute('data-id', pos.id);
         card.innerHTML = `
-          <span class="pt-pos-side ${pos.side}">${pos.side.toUpperCase()}</span>
+          <span class="pt-pos-side ${pos.side==='short'?'short':'long'}">${escHtml((pos.side||'long').toUpperCase())}</span>
           <div style="display:flex;flex-direction:column;gap:1px;">
             <div style="display:flex;align-items:center;gap:6px;">
-              <span class="pt-pos-info" style="font-size:.65rem;color:var(--text3);">${pos.symbol} @ $${fP(pos.entryPrice)}</span>
+              <span class="pt-pos-info" style="font-size:.65rem;color:var(--text3);">${escHtml(pos.symbol)} @ $${fP(pos.entryPrice)}</span>
               <span class="pt-pos-now" style="font-size:.65rem;color:#00d4ff;font-weight:700;">NOW: $${fP(curPrice)}</span>
             </div>
             <span class="pt-pnl ${isProfit ? 'pos' : 'neg'}">${fPnL(pnlUSD, pnlPct)}</span>
           </div>
-          <button type="button" class="pt-btn-close" onclick="closeSimPosition('${pos.id}')" title="Close this position at market price">✕ Close</button>
-          <button type="button" class="pt-btn-share" onclick="openPnLModalById('${pos.id}')" title="Share PnL card">📸</button>
+          <button type="button" class="pt-btn-close" onclick="closeSimPosition('${escJs(pos.id)}')" title="Close this position at market price">✕ Close</button>
+          <button type="button" class="pt-btn-share" onclick="openPnLModalById('${escJs(pos.id)}')" title="Share PnL card">📸</button>
         `;
         const refNode = wrap.children[index] || null;
         wrap.insertBefore(card, refNode);
@@ -6375,7 +6525,7 @@ function updateSimUI(){
 
 function openPnLModalById(posId){
   const positions = (SIM.positions && Array.isArray(SIM.positions)) ? SIM.positions : (SIM.position ? [SIM.position] : []);
-  const pos = positions.find(p => p.id === posId) || positions[0];
+  const pos = positions.find(p => p.id === posId);
   if(pos){
     let curPrice = null;
     const isCurrentCoin = (ST.coin && ((ST.coin.id === pos.coinId) || ((ST.coin.symbol || '').toUpperCase() === (pos.symbol || '').toUpperCase())));
@@ -6396,9 +6546,15 @@ function openPnLModalById(posId){
       pnlPct,
       pnlUSD
     });
-  } else {
-    openPnLModal();
+    return;
   }
+  const history = Array.isArray(SIM.history) ? SIM.history : [];
+  const closedTrade = history.find(t => t.id === posId);
+  if(closedTrade){
+    openPnLModal(closedTrade);
+    return;
+  }
+  openPnLModal();
 }
 
 function renderSimOverlay(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
@@ -6530,14 +6686,15 @@ function renderPnLModalTabs(){
   nav.style.display = 'flex';
   nav.innerHTML = _pnlCardList.map((t, i) => {
     const isAct = i === _activePnLCardIndex;
-    const isProfit = (t.pnlUSD || 0) >= 0;
-    const pnlSign = isProfit ? '+' : '';
-    const pnlStr = `${pnlSign}$${fP(t.pnlUSD || 0)} (${pnlSign}${(t.pnlPct || 0).toFixed(2)}%)`;
+    const usdVal = t.pnlUSD || 0;
+    const pctVal = t.pnlPct || 0;
+    const isProfit = usdVal >= 0;
+    const pnlStr = `${isProfit ? '+' : '-'}$${fP(Math.abs(usdVal))} (${pctVal >= 0 ? '+' : ''}${pctVal.toFixed(2)}%)`;
     return `
       <button type="button" class="pnl-tab ${isAct ? 'active' : ''}" onclick="selectPnLCard(${i})" title="View Past Card #${i+1}">
         <span class="pnl-tab-idx">#${i+1}</span>
-        <span class="pnl-tab-side ${t.side || 'long'}">${(t.side || 'long').toUpperCase()}</span>
-        <span class="pnl-tab-sym">${t.symbol || 'BTC'}</span>
+        <span class="pnl-tab-side ${t.side === 'short' ? 'short' : 'long'}">${escHtml((t.side || 'long').toUpperCase())}</span>
+        <span class="pnl-tab-sym">${escHtml(t.symbol || 'BTC')}</span>
         <span class="pnl-tab-pnl ${isProfit ? 'pos' : 'neg'}">${pnlStr}</span>
       </button>
     `;
@@ -6677,11 +6834,12 @@ function drawPnLCard(canvas, trade){
 
   // Metric Columns (4-column layout including Trade Side)
   const colW = cardW / 4;
+  const usdPnL = trade.pnlUSD || 0;
   const metrics = [
     { label: 'TRADE SIDE', val: isLong ? '▲ LONG' : '▼ SHORT', color: badgeColor },
     { label: 'ENTRY PRICE', val: '$' + fP(trade.entryPrice || 0) },
     { label: 'EXIT / MARK PRICE', val: '$' + fP(trade.exitPrice || trade.entryPrice || 0) },
-    { label: 'NET PROFIT', val: (isProfit ? '+' : '') + '$' + fP(trade.pnlUSD || 0) + ' USD', color: pnlColor }
+    { label: 'NET PROFIT', val: (usdPnL >= 0 ? '+' : '-') + '$' + fP(Math.abs(usdPnL)) + ' USD', color: pnlColor }
   ];
 
   metrics.forEach((m, i) => {
@@ -6716,20 +6874,25 @@ function downloadPnLCard(){
   link.download = `token-tokens-${(_lastPnLTrade?.symbol||'trade').toLowerCase()}-pnl.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
-  showToast('💾 Image Saved', 'Trade PnL Card downloaded successfully.', 'ok', 2500);
+  showToast('💾 Image Saved', 'Trade PnL Card downloaded successfully.', 'success', 2500);
 }
 
 async function copyPnLCard(){
   const canvas = document.getElementById('pnlCardCanvas');
   if(!canvas) return;
-  try {
-    canvas.toBlob(async blob => {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      showToast('📋 Copied to Clipboard', 'PnL Card image copied to your clipboard!', 'ok', 2500);
-    });
-  } catch(e) {
+  if(!navigator.clipboard || typeof navigator.clipboard.write !== 'function' || typeof ClipboardItem === 'undefined'){
     showToast('Copy Note', 'Right click and choose "Copy image" from the canvas.', 'warn', 2500);
+    return;
   }
+  canvas.toBlob(async blob => {
+    try {
+      if(!blob) throw new Error('empty_blob');
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      showToast('📋 Copied to Clipboard', 'PnL Card image copied to your clipboard!', 'success', 2500);
+    } catch(e) {
+      showToast('Copy Note', 'Right click and choose "Copy image" from the canvas.', 'warn', 2500);
+    }
+  }, 'image/png');
 }
 
 function sharePnLToTwitter(){
@@ -6761,43 +6924,38 @@ async function nativeSharePnLCard(){
   if(navigator.share){
     try {
       if(canvas.toBlob){
-        canvas.toBlob(async (blob) => {
-          if(!blob){
-            await navigator.share({ title: 'Token-Tokens PnL Flex Card', text: shareText, url: 'https://token-tokens.org/' });
-            return;
-          }
-          const file = new File([blob], `token-tokens-${sym.toLowerCase()}-pnl.png`, { type: 'image/png' });
-          if(navigator.canShare && navigator.canShare({ files: [file] })){
-            await navigator.share({
-              title: 'Token-Tokens PnL Flex Card',
-              text: shareText,
-              files: [file]
-            });
-            showToast('🚀 Shared!', 'PnL Card shared successfully.', 'ok', 2500);
-          } else {
-            await navigator.share({
-              title: 'Token-Tokens PnL Flex Card',
-              text: shareText,
-              url: 'https://token-tokens.org/'
-            });
-          }
-        }, 'image/png');
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if(!blob){
+          await navigator.share({ title: 'Token-Tokens PnL Flex Card', text: shareText, url: 'https://token-tokens.org/' });
+          return;
+        }
+        const file = new File([blob], `token-tokens-${sym.toLowerCase()}-pnl.png`, { type: 'image/png' });
+        if(navigator.canShare && navigator.canShare({ files: [file] })){
+          await navigator.share({
+            title: 'Token-Tokens PnL Flex Card',
+            text: shareText,
+            files: [file]
+          });
+          showToast('🚀 Shared!', 'PnL Card shared successfully.', 'success', 2500);
+        } else {
+          await navigator.share({
+            title: 'Token-Tokens PnL Flex Card',
+            text: shareText,
+            url: 'https://token-tokens.org/'
+          });
+        }
         return;
       } else {
         await navigator.share({ title: 'Token-Tokens PnL Flex Card', text: shareText, url: 'https://token-tokens.org/' });
         return;
       }
     } catch(err) {
-      if(err.name !== 'AbortError'){
-        console.warn('Native share fallback:', err);
-      } else {
-        return;
-      }
+      if(err && err.name === 'AbortError') return;
+      console.warn('Native share fallback:', err);
     }
   }
 
   copyPnLCard();
-  showToast('📋 Copied Card', 'PnL Card copied! Paste it directly into Discord, Telegram, or X.', 'ok', 3000);
 }
 
 /* ══════════════════ FIBONACCI RENDERING ════════════════ */
@@ -6998,9 +7156,9 @@ function loadState(){
     if(data.drawColor) DRW.color = data.drawColor;
     // Restore alerts
     if(data.alerts) ALERTS = data.alerts;
-    // Restore theme
+    // Restore theme without triggering redundant saveState during boot
     if(data.theme === 'light'){
-      lm = false; toggleTheme(); // toggleTheme flips lm, so flip back
+      lm = false; toggleTheme(true);
     }
     return true;
   }catch(e){
@@ -7121,12 +7279,12 @@ function renderAlerts(){
   }
   list.innerHTML = ALERTS.map(a=>`
     <div class="alert-item${a.triggered?' triggered':''}">
-      <span class="alert-item-dir ${a.dir}">${a.dir==='above'?'↑':'↓'}</span>
-      <span class="alert-item-sym">${a.symbol}</span>
+      <span class="alert-item-dir ${a.dir==='above'?'above':'below'}">${a.dir==='above'?'↑':'↓'}</span>
+      <span class="alert-item-sym">${escHtml(a.symbol)}</span>
       <span class="alert-item-price">$${fP(a.price)}</span>
-      <span style="flex:1;font-family:'Share Tech Mono',monospace;font-size:.63rem;color:var(--text3);">${a.name||''}</span>
+      <span style="flex:1;font-family:'Share Tech Mono',monospace;font-size:.63rem;color:var(--text3);">${escHtml(a.name||'')}</span>
       <span class="alert-item-status ${a.triggered?'hit':'active'}">${a.triggered?'✓ TRIGGERED':'ACTIVE'}</span>
-      <button class="alert-del" onclick="deleteAlert(${a.id})" title="Remove alert">✕</button>
+      <button class="alert-del" onclick="deleteAlert(${Number(a.id)||0})" title="Remove alert">✕</button>
     </div>
   `).join('');
 }
@@ -7209,7 +7367,7 @@ function triggerAlert(alert, currentPrice){
   if('Notification' in window && Notification.permission === 'granted'){
     new Notification('🔔 Token-Tokens Alert', {
       body: msg,
-      icon: 'chart.png',
+      icon: './icon-192.png',
       tag:  'tt-alert-'+alert.id,
     });
   }
@@ -7222,19 +7380,21 @@ function triggerAlert(alert, currentPrice){
 }
 
 /* ══════════════════ TOAST SYSTEM ════════════════════════════ */
+let _toastSeq = 0;
 function showToast(title, msg, type='info', duration=5000){
   const container = document.getElementById('toastContainer');
   if(!container) return;
-  const id   = 'toast_'+Date.now();
+  const safeType = (type === 'ok') ? 'success' : (['success','warn','info'].includes(type) ? type : 'info');
+  const id   = 'toast_' + Date.now() + '_' + (++_toastSeq);
   const div  = document.createElement('div');
-  div.className = `toast ${type}`;
+  div.className = `toast ${safeType}`;
   div.id = id;
   const icons = {success:'✅', warn:'⚠️', info:'ℹ️'};
   div.innerHTML = `
-    <span class="toast-icon">${icons[type]||'ℹ️'}</span>
+    <span class="toast-icon">${icons[safeType]||'ℹ️'}</span>
     <div class="toast-body">
-      <div class="toast-title">${title}</div>
-      <div class="toast-msg">${msg.replace(/\n/g,'<br>')}</div>
+      <div class="toast-title">${escHtml(title)}</div>
+      <div class="toast-msg">${escHtml(String(msg || '')).replace(/\n/g,'<br>')}</div>
     </div>
     <span class="toast-close" onclick="closeToast('${id}')">✕</span>
   `;
@@ -7302,10 +7462,12 @@ function smExportData(){
   try { ptData = JSON.parse(localStorage.getItem('tt_paper_wallet') || '{}'); } catch(e){}
   const payload = JSON.stringify({ ...baseData, paperTrading: ptData, exportedAt: new Date().toISOString() }, null, 2);
   const blob = new Blob([payload], {type:'application/json'});
+  const blobUrl = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = blobUrl;
   a.download = 'token-tokens-data.json';
   a.click();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
   showToast('💾 Exported','Your data has been downloaded as JSON.','success');
 }
 function smClearDrawings(){
@@ -7788,11 +7950,16 @@ async function runTimeMachine() {
   if (!dateStr) { showTMError('Please pick a date first.'); return; }
 
   const [yyyy, mm0, dd] = dateStr.split('-').map(Number);
+  if (!yyyy || !mm0 || !dd || mm0 < 1 || mm0 > 12 || dd < 1 || dd > 31) {
+    showTMError('Please enter a valid date.');
+    return;
+  }
   const mm = mm0 - 1;
+  const targetDayStart = Date.UTC(yyyy, mm, dd, 0, 0, 0);
   const targetTs = Date.UTC(yyyy, mm, dd, 12, 0, 0);
 
-  if (targetTs > Date.now()) { showTMError('Cannot look up a future date!'); return; }
-  if (yyyy < 2010)           { showTMError('Price data is not available before 2010.'); return; }
+  if (targetDayStart > Date.now()) { showTMError('Cannot look up a future date!'); return; }
+  if (yyyy < 2010)                 { showTMError('Price data is not available before 2010.'); return; }
 
   const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const displayDate = `${MON[mm]} ${dd}, ${yyyy}`;
@@ -7827,7 +7994,8 @@ async function runTimeMachine() {
           const targetSec = Date.UTC(yyyy, mm, dd, 0, 0, 0) / 1000;
           const c = raw.find(row => Math.abs(row[0] - targetSec) < 43200) || raw[raw.length - 1] || raw[0];
           const closePrice = parseFloat(c[4]);
-          const vol = parseFloat(c[5]) || null;
+          const baseVol = parseFloat(c[5]) || 0;
+          const vol = (baseVol > 0 && closePrice > 0) ? (baseVol * closePrice) : null;
           if (closePrice > 0) {
             loadEl.classList.remove('show');
             showTMSuccess(closePrice, displayDate, null, vol, 'Coinbase');
@@ -7893,21 +8061,21 @@ function showTMSuccess(price,dateStr,mcap,vol,source){
     ? `<span class="tm-r-whatif">💵 $1,000 then → <strong class="${pctClass}">$${fP(whatIfVal)}</strong> today <span style="opacity:.8;">(${multVal >= 10 ? multVal.toFixed(1) : multVal.toFixed(2)}×)</span></span>`
     : '';
   resEl.innerHTML=`
-    <span class="tm-r-coin">${ST.coin.name} <span style="color:var(--text3);font-size:.7rem;">${ST.coin.symbol}</span></span>
-    <span class="tm-r-date">📅 ${dateStr}</span>
+    <span class="tm-r-coin">${escHtml(ST.coin.name)} <span style="color:var(--text3);font-size:.7rem;">${escHtml(ST.coin.symbol)}</span></span>
+    <span class="tm-r-date">📅 ${escHtml(dateStr)}</span>
     <span class="tm-r-price">$${fP(price)}</span>
     ${pctStr?`<span class="tm-r-vs">vs today <span class="tm-r-change ${pctClass}">${pctStr} ${emoji}</span></span>`:''}
     ${whatIfHtml}
     ${mcap?`<span class="tm-r-note">MCap $${fL(mcap)}</span>`:''}
     ${vol?`<span class="tm-r-note">Vol $${fL(vol)}</span>`:''}
-    <span class="tm-r-note" style="color:var(--text3);font-size:.63rem;">via ${source}</span>`;
+    <span class="tm-r-note" style="color:var(--text3);font-size:.63rem;">via ${escHtml(source)}</span>`;
   resEl.classList.add('show');
 }
 
 function showTMError(msg){
   const loadEl=document.getElementById('tmLoading'),resEl=document.getElementById('tmResult');
   loadEl.classList.remove('show');
-  resEl.innerHTML=`<span class="tm-error">⚠ ${msg}</span>`;
+  resEl.innerHTML=`<span class="tm-error">⚠ ${escHtml(msg)}</span>`;
   resEl.classList.add('show');
 }
 
@@ -7953,10 +8121,14 @@ function drawTMMarker(candleIdx){
   ctx.restore();
   setTimeout(()=>renderChart(),4500);
 }
-function fP(p){if(p==null)return'—';if(p===0)return'0.00';const a=Math.abs(p);if(a<.000001)return p.toFixed(9);if(a<.00001)return p.toFixed(8);if(a<.001)return p.toFixed(6);if(a<.1)return p.toFixed(5);if(a<1)return p.toFixed(4);return p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
-function fPnL(pnlUSD, pnlPct){if(pnlUSD==null||isNaN(pnlUSD))return'+$0.00 (+0.00%)';const sign=pnlUSD>=0?'+':'-';const usdStr=Math.abs(pnlUSD).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});const pctSign=pnlPct>=0?'+':'';const pctStr=(pnlPct||0).toFixed(2);return `${sign}$${usdStr} (${pctSign}${pctStr}%)`;}
-function fL(n){if(!n||n<=0)return'—';if(n>=1e12)return(n/1e12).toFixed(2)+'T';if(n>=1e9)return(n/1e9).toFixed(2)+'B';if(n>=1e6)return(n/1e6).toFixed(2)+'M';if(n>=1e3)return(n/1e3).toFixed(1)+'K';return n.toFixed(2);}
-function esc(s){return(s||'').replace(/'/g,"\\'").replace(/"/g,'&quot;');}
+function fP(p){if(p==null||!isFinite(p))return'—';if(p===0)return'0.00';const a=Math.abs(p);if(a<.000001)return p.toFixed(9);if(a<.00001)return p.toFixed(8);if(a<.001)return p.toFixed(6);if(a<.1)return p.toFixed(5);if(a<1)return p.toFixed(4);return p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function fPnL(pnlUSD, pnlPct){if(pnlUSD==null||!isFinite(pnlUSD))return'+$0.00 (+0.00%)';const sign=pnlUSD>=0?'+':'-';const usdStr=Math.abs(pnlUSD).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});const pctSign=pnlPct>=0?'+':'';const pctStr=(pnlPct||0).toFixed(2);return `${sign}$${usdStr} (${pctSign}${pctStr}%)`;}
+function fL(n){if(!n||!isFinite(n)||n<=0)return'—';if(n>=1e12)return(n/1e12).toFixed(2)+'T';if(n>=1e9)return(n/1e9).toFixed(2)+'B';if(n>=1e6)return(n/1e6).toFixed(2)+'M';if(n>=1e3)return(n/1e3).toFixed(1)+'K';return n.toFixed(2);}
+function escHtml(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function escapeHTML(s){return escHtml(s);}
+function escJs(s){return String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;').replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/\r|\n/g,' ');}
+function safeUrl(u){const s=String(u||'').trim();if(!s)return'';if(/^https?:\/\//i.test(s)||s.startsWith('./')||s.startsWith('/'))return s;return'';}
+function esc(s){return escJs(s);}
 function rc(s){const cols=['#f7931a','#627eea','#9945ff','#0033ad','#c2a633','#00d4ff','#ff6b35','#00ff88','#e84142','#26a17b','#2775ca','#f0b90b'];let h=0;for(let i=0;i<(s||'').length;i++)h=(h*31+s.charCodeAt(i))%cols.length;return cols[h];}
 
 
@@ -8011,7 +8183,9 @@ function activateIndicator(name){
 }
 
 /* ══════════════════ TABS / THEME / CHECKLIST ══════════════════ */
+let _lastMobileView = 'market';
 function showMobileMarketView(){
+  _lastMobileView = 'market';
   showTab('chart');
   const layout = document.querySelector('.layout');
   if(layout){
@@ -8026,6 +8200,7 @@ function showMobileMarketView(){
 window.showMobileMarketView = showMobileMarketView;
 
 function showMobileChartView(){
+  _lastMobileView = 'chart';
   showTab('chart');
   const layout = document.querySelector('.layout');
   if(layout){
@@ -8066,7 +8241,7 @@ function showTab(n){
 }
 function ck(li){li.classList.toggle('done');li.querySelector('.ck').textContent=li.classList.contains('done')?'✓':'';}
 let lm=false;
-function toggleTheme(){
+function toggleTheme(skipSave = false){
   lm=!lm;
   const v=(k,d,l)=>document.documentElement.style.setProperty(k,lm?l:d);
   v('--bg','#050810','#f0f4fa');
@@ -8103,18 +8278,21 @@ function toggleTheme(){
     Object.keys(mc).forEach(tf => drawMiniChart(tf, mc[tf]));
   }
   renderChart();
-  saveState();
+  if(!skipSave) saveState();
 }
 
 /* resize & orientation */
 new ResizeObserver(()=>renderChart()).observe(document.getElementById('chartZone'));
 window.addEventListener('orientationchange', () => setTimeout(renderChart, 150));
 window.addEventListener('resize', () => {
-  if(window.innerWidth > 768){
-    const layout = document.querySelector('.layout');
-    if(layout){
-      layout.classList.remove('mobile-view-market');
-      layout.classList.remove('mobile-view-chart');
+  const layout = document.querySelector('.layout');
+  if(!layout) return;
+  if(window.innerWidth > 768 && window.innerHeight > 520){
+    layout.classList.remove('mobile-view-market');
+    layout.classList.remove('mobile-view-chart');
+  } else if(window.innerWidth <= 768 && window.innerHeight > window.innerWidth){
+    if(!layout.classList.contains('mobile-view-market') && !layout.classList.contains('mobile-view-chart')){
+      layout.classList.add(_lastMobileView === 'chart' ? 'mobile-view-chart' : 'mobile-view-market');
     }
   }
 });
@@ -8203,15 +8381,20 @@ async function initApp(){
   // Intervals are paused when tab is hidden to reduce CPU burn and
   // prevent the browser's document_idle from never settling.
   let _ivSave, _ivPrices, _ivTicker, _ivAlerts, _ivFG;
+  let _ivTimeouts = [];
   function startIntervals(){
-    _ivSave   = setInterval(saveState,   30000);
-    setTimeout(()=>{ _ivPrices = setInterval(loadPrices,  90000); }, 5000);
-    setTimeout(()=>{ _ivTicker = setInterval(loadTicker, 240000); }, 12000);
-    setTimeout(()=>{ _ivAlerts = setInterval(checkAlerts, 15000); }, 3000);
-    setTimeout(()=>{ _ivFG     = setInterval(loadFearGreed, 3600000); }, 20000);
+    stopIntervals();
+    _ivSave = setInterval(saveState, 30000);
+    _ivTimeouts.push(setTimeout(()=>{ if(!document.hidden) _ivPrices = setInterval(loadPrices, 90000); }, 5000));
+    _ivTimeouts.push(setTimeout(()=>{ if(!document.hidden) _ivTicker = setInterval(loadTicker, 240000); }, 12000));
+    _ivTimeouts.push(setTimeout(()=>{ if(!document.hidden) _ivAlerts = setInterval(checkAlerts, 15000); }, 3000));
+    _ivTimeouts.push(setTimeout(()=>{ if(!document.hidden) _ivFG = setInterval(loadFearGreed, 3600000); }, 20000));
   }
   function stopIntervals(){
+    _ivTimeouts.forEach(id=>clearTimeout(id));
+    _ivTimeouts = [];
     [_ivSave,_ivPrices,_ivTicker,_ivAlerts,_ivFG].forEach(id=>clearInterval(id));
+    _ivSave = _ivPrices = _ivTicker = _ivAlerts = _ivFG = null;
   }
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){ stopIntervals(); }
@@ -8270,12 +8453,12 @@ async function showCoinInfo(e, id, name, symbol, image){
   const col = rc(symbol || '');
   const wrap = document.getElementById('cipImgWrap');
   if(wrap){
-    if(image){
-      const abbr = (symbol||'?').substring(0,3);
-      wrap.innerHTML = `<img class="cip-img" src="${image}" alt=""
+    const abbr = escHtml((symbol||'?').substring(0,3));
+    const safeImg = safeUrl(image);
+    if(safeImg){
+      wrap.innerHTML = `<img class="cip-img" src="${escHtml(safeImg)}" alt=""
         onerror="this.outerHTML='<div class=cip-img-fb style=background:${col}22;color:${col};border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:.48rem;font-weight:900;>${abbr}</div>'">`;
     } else {
-      const abbr = (symbol||'?').substring(0,3);
       wrap.innerHTML = `<div class="cip-img-fb" style="background:${col}22;color:${col};">${abbr}</div>`;
     }
   }
@@ -8338,7 +8521,7 @@ function renderCoinInfoPopup(d){
   const athPct=ath&&price?((price-ath)/ath*100):null;
   const athDateStr=athDate?new Date(athDate).toLocaleDateString('en-US',{month:'short',year:'numeric'}):'—';
 
-  const row=(lbl,val,cls='')=>`<div class="cip-row"><span class="cip-lbl">${lbl}</span><span class="cip-val${cls?' '+cls:''}">${val}</span></div>`;
+  const row=(lbl,val,cls='')=>`<div class="cip-row"><span class="cip-lbl">${escHtml(lbl)}</span><span class="cip-val${cls?' '+cls:''}">${escHtml(val)}</span></div>`;
   const chCls=v=>v==null?'':(v>=0?' pos':' neg');
   const chStr=v=>v==null?'—':`${v>=0?'+':''}${v.toFixed(2)}%`;
 
@@ -8354,7 +8537,7 @@ function renderCoinInfoPopup(d){
   if(athPct!=null)   body+=row('From ATH',chStr(athPct),chCls(athPct));
   if(athDate)        body+=row('ATH Date',athDateStr);
   if(atl)            body+=row('All-Time Low','$'+fP(atl));
-  if(supply)         body+=row('Circulating',fL(supply)+' '+d.symbol?.toUpperCase());
+  if(supply)         body+=row('Circulating',fL(supply)+' '+(d.symbol||'').toUpperCase());
   if(maxSupply)      body+=row('Max Supply',fL(maxSupply));
   if(genesis)        body+=row('Launch Date',new Date(genesis).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}));
   if(categories)     body+=row('Categories',categories);
@@ -8364,8 +8547,9 @@ function renderCoinInfoPopup(d){
   // Footer: short description or website
   const footer=document.getElementById('cipFooter');
   if(footer){
-    if(desc) footer.innerHTML=`<span style="line-height:1.5;display:block;">${desc}${desc.length>=150?'…':''}</span>`;
-    else if(website) footer.innerHTML=`<a href="${website}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">${website.replace(/https?:\/\//,'').split('/')[0]}</a>`;
+    const safeWeb = safeUrl(website);
+    if(desc) footer.innerHTML=`<span style="line-height:1.5;display:block;">${escHtml(desc)}${desc.length>=150?'…':''}</span>`;
+    else if(safeWeb) footer.innerHTML=`<a href="${escHtml(safeWeb)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;">${escHtml(safeWeb.replace(/https?:\/\//i,'').split('/')[0])}</a>`;
     else footer.textContent='Hover away to close';
   }
 }
@@ -8704,9 +8888,10 @@ document.addEventListener('keydown', (e) => {
     closePnLModal?.();
     closeTradeHistoryModal?.();
     if (typeof closeTimeTravelGame === 'function') closeTimeTravelGame();
-    if (typeof closePatternGuide === 'function') closePatternGuide();
+    if (typeof closePatternGuideModal === 'function') closePatternGuideModal();
+    if (typeof cancelNoteInput === 'function') cancelNoteInput();
     if (typeof DRW === 'object' && DRW.tool && typeof setDrawTool === 'function') {
-      setDrawTool('', document.getElementById('dtPointer'));
+      setDrawTool(null);
     }
     return;
   }
