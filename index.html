@@ -124,8 +124,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=9.4">
-  <script defer src="./main.js?v=9.4"></script>
+  <link rel="stylesheet" href="./style.css?v=10.2">
+  <script defer src="./main.js?v=10.2"></script>
+  <script defer src="./v10-features.js?v=10.2"></script>
   <script>
     // Ensure iPhone / iOS Dynamic Island & status bar safe-area clearance on cold start & full-screen viewports
     (function() {
@@ -207,10 +208,11 @@
   </div>
   <nav class="hdr-nav">
     <button class="nb" id="navMarketBtn" onclick="showMobileMarketView()" title="View All Token Prices">◈ Market</button>
+    <button class="nb" id="navExploreBtn" onclick="showTab('markets')" title="Full-Screen Markets Explorer">🌐 Markets</button>
     <button class="nb on" id="navChartBtn" onclick="showMobileChartView(); showTab('chart');">📊 Chart</button>
-    <button class="nb" id="navTradeBtn" onclick="togglePaperTrading(); showTab('chart');" title="Toggle Paper Trading Terminal">💼 <span class="nav-lbl-long">Paper </span>Trade</button>
-    <button class="nb" id="navGameBtn" onclick="openTimeTravelGame()" title="Play Time Travel Trader Challenge Game">🎮 <span class="nav-lbl-long">Challenge</span><span class="nav-lbl-short">Game</span></button>
-    <button class="nb" onclick="showTab('learn')">📚 Learn</button>
+    <button class="nb" id="navPortfolioBtn" onclick="showTab('portfolio')" title="Private Portfolio Tracker &amp; Paper Trading Dashboard">💼 <span class="nav-lbl-long">Portfolio</span><span class="nav-lbl-short">Portf.</span></button>
+    <button class="nb" id="navGameBtn" onclick="openTimeTravelGame('daily')" title="Play Daily Mystery Chart &amp; Time Travel Challenge">🎮 <span class="nav-lbl-long">Daily</span><span class="nav-lbl-short">Daily</span></button>
+    <button class="nb" id="navLearnBtn" onclick="showTab('learn')">📚 Learn</button>
     <div class="hatty-drop-wrap" id="hattyDropWrap">
       <button class="nb hatty-drop-btn" onclick="toggleHattyDrop(event)">
         🔗 HattyHats <span class="hatty-chevron" id="hattyChevron">▾</span>
@@ -256,6 +258,7 @@
     </div>
   </nav>
   <div class="hdr-r">
+    <button class="cmd-btn" id="cmdBtn" onclick="openCommandPalette()" title="Quick Jump Command Palette (/ or ⌘K)">⌘ <span class="btn-lbl">Jump</span><kbd>/</kbd></button>
     <div class="api-dot wait" id="apiDot"><div class="spin" style="width:9px;height:9px;border-width:1.5px;"></div>&nbsp;connecting</div>
     <button class="install-app-btn" id="installAppBtn" onclick="installPWA()" title="Install Token-Tokens as a Chrome / Desktop / Mobile App">📲 <span class="btn-lbl">Install App</span></button>
     <button class="settings-btn" onclick="openSettings()">⚙ <span class="btn-lbl">Settings</span></button>
@@ -266,14 +269,15 @@
 <!-- CHART TAB -->
 <div id="chartTab">
 <div class="layout">
-  <aside class="sidebar">
+  <aside class="sidebar" id="leftSidebar">
     <div class="sb-top">
       <div class="sb-row">
         <input id="sbIn" class="sb-in" type="text" placeholder="🔍 Search any token…" autocomplete="off">
         <button class="sb-x" id="sbXBtn" title="Clear search" style="display:none;">✕</button>
+        <button type="button" class="sb-min-btn" id="sbMinBtn" onclick="toggleLeftSidebar()" title="Minimize Tokens Sidebar for Full-Width Chart (Shortcut: W)">⟨</button>
       </div>
       <div class="sb-drop" id="sbDrop"></div>
-      <button class="browse-btn" onclick="openModal()">⊞ &nbsp;BROWSE ALL 18,000+ TOKENS</button>
+      <button class="browse-btn" onclick="showTab('markets')">⊞ &nbsp;EXPLORE ALL 18,000+ TOKENS</button>
       <div class="sidebar-sectors" id="sidebarSectors">
         <button type="button" class="sector-chip active" onclick="filterWatchlistSector(this, 'all')">🔥 All</button>
         <button type="button" class="sector-chip" onclick="filterWatchlistSector(this, 'ai')">🧠 AI</button>
@@ -284,7 +288,8 @@
         <button type="button" class="sector-chip" onclick="filterWatchlistSector(this, 'defi')">🏦 DeFi</button>
       </div>
     </div>
-    <div class="wl-hdr">◈ My Watchlist <button class="wl-ref" onclick="refreshWL()" title="Refresh prices">↻</button></div>
+    <div class="wl-tabs" id="wlTabs"></div>
+    <div class="wl-hdr"><span id="wlHdrTitle">◈ My Watchlist</span> <div style="display:flex;gap:4px;align-items:center;"><button class="wl-ref" onclick="createWatchlistPrompt()" title="Create new watchlist folder">＋</button><button class="wl-ref" onclick="refreshWL()" title="Refresh prices">↻</button></div></div>
     <div class="wl-list" id="wlList"><div style="padding:20px;text-align:center;color:var(--text3);font-family:'Share Tech Mono',monospace;font-size:.75rem;"><div class="spin" style="margin:0 auto 10px;"></div>Loading…</div></div>
 
     <div class="tr-sec" id="trendingPanel">
@@ -323,6 +328,7 @@
     <div class="ch-hdr">
       <div class="ch-coin">
         <button class="mobile-back-btn" id="mobileBackBtn" onclick="showMobileMarketView()" title="Back to All Token Prices">‹ All Tokens</button>
+        <button type="button" class="sb-toggle-btn" id="sbToggleBtn" onclick="toggleLeftSidebar()" title="Minimize / Expand Left Tokens Sidebar (Shortcut: W)">◧ <span class="sb-toggle-lbl">Tokens</span></button>
         <img class="ch-img" id="chImg" src="" alt="" style="display:none" onerror="this.style.display='none'">
         <div><div class="ch-sub" id="chSub">BTC/USD</div><div class="ch-title" id="chTitle">Bitcoin</div></div>
         <div class="ch-price" id="chPrice">$—</div>
@@ -344,7 +350,38 @@
           <button class="ct on" id="candleBtn" onclick="setCT('candle')">Candle</button>
           <button class="ct" id="lineBtn" onclick="setCT('line')">Line</button>
           <button class="ct" id="patternBtn" onclick="togglePatternScanner()" title="Toggle AI Chart Pattern Scanner">🎯 Patterns</button>
-          <button class="ct" id="chartCheatSheetBtn" onclick="openPatternGuideModal()" title="Open Chart Pattern Cheat Sheet & Bible">📖 Cheat Sheet</button>
+          <div class="compare-wrap" id="compareWrap">
+            <button class="ct" id="compareBtn" onclick="toggleComparePopover(event)" title="Overlay another token to compare % performance">🔀 Compare</button>
+            <div class="compare-pop" id="comparePop">
+              <div class="compare-pop-hdr">Compare % Performance</div>
+              <input type="text" id="compareSearchIn" class="compare-search" placeholder="Search symbol (ETH, SOL, ADA…)" oninput="filterCompareOptions()">
+              <div class="compare-quick" id="compareQuick">
+                <button type="button" onclick="setCompareCoin('bitcoin','Bitcoin','BTC')">BTC</button>
+                <button type="button" onclick="setCompareCoin('ethereum','Ethereum','ETH')">ETH</button>
+                <button type="button" onclick="setCompareCoin('solana','Solana','SOL')">SOL</button>
+                <button type="button" onclick="setCompareCoin('cardano','Cardano','ADA')">ADA</button>
+                <button type="button" onclick="setCompareCoin('dogecoin','Dogecoin','DOGE')">DOGE</button>
+                <button type="button" onclick="setCompareCoin('ripple','XRP','XRP')">XRP</button>
+              </div>
+              <div id="compareSearchResults" class="compare-results"></div>
+              <button type="button" class="compare-clear-btn" id="compareClearBtn" onclick="clearCompareCoin()" style="display:none;">✕ Clear Comparison</button>
+            </div>
+          </div>
+          <span class="compare-active-chip" id="compareActiveChip" style="display:none;"></span>
+          <button class="ct" id="tradeQuickBtn" onclick="togglePaperTrading()" title="Toggle Quick Paper Trading Bar on Chart">💼 Trade</button>
+          <button type="button" class="ct focus-chart-btn" id="focusChartBtn" onclick="toggleFocusMode()" title="Focus Chart Mode — Hide Sidebars &amp; Extra Bars (Shortcut: Z)">⛶ Focus</button>
+          <div class="share-wrap" id="shareWrap">
+            <button class="ct share-pill-btn" id="shareMenuBtn" onclick="toggleShareMenu(event)" title="Snapshot, Copy Link, Market Cap What-If &amp; View Options">🔗 Share ▾</button>
+            <div class="share-pop" id="sharePop">
+              <button type="button" onclick="openChartSnapshotModal();closeShareMenu();">📸 Chart Snapshot (PNG)</button>
+              <button type="button" onclick="copyShareDeepLink();closeShareMenu();">📋 Copy Direct Chart Link</button>
+              <button type="button" onclick="openCompareFromMenu();closeShareMenu();">🔀 Compare vs Another Coin</button>
+              <button type="button" onclick="openMcapWhatIfModal();closeShareMenu();">⚖️ Market Cap What-If</button>
+              <button type="button" onclick="toggleLeftSidebar();closeShareMenu();" id="shareSbToggleBtn">◧ Hide Tokens Sidebar</button>
+              <button type="button" onclick="toggleMiniCharts();closeShareMenu();" id="shareMiniToggleBtn">▸ Show Mini-Charts</button>
+              <button type="button" onclick="openPatternGuideModal();closeShareMenu();">📖 Pattern Cheat Sheet</button>
+            </div>
+          </div>
           <button class="live-btn" onclick="doRefresh()"><span class="ldot"></span>LIVE</button>
         </div>
       </div>
@@ -360,6 +397,7 @@
       <div class="pat-meta">
         <span id="patRationale">Analyzing swing structure…</span>
         <span class="pat-signal neutral" id="patSignal">SCANNING</span>
+        <button type="button" class="pat-trade-pill" id="patTradeBtn" onclick="tradeActivePattern()" style="display:none;" title="Simulate this pattern setup with automatic Take-Profit &amp; Stop-Loss">⚡ Trade Setup</button>
         <button type="button" class="pat-guide-pill" onclick="openPatternGuideModal()" title="Open Chart Pattern Cheat Sheet">
           <span class="pgp-icon">📖</span>
           <span class="pgp-title">Guide</span>
@@ -368,7 +406,7 @@
     </div>
 
     <!-- PAPER TRADING TERMINAL BAR -->
-    <div class="paper-trade-bar show" id="paperTradeBar">
+    <div class="paper-trade-bar hidden" id="paperTradeBar" style="display:none;">
       <div class="pt-wallet">
         <span style="font-size:1.15rem;">💼</span>
         <div>
@@ -392,6 +430,10 @@
         <button type="button" class="pt-quick-btn" onclick="setPTAmount('25%')">25%</button>
         <button type="button" class="pt-quick-btn" onclick="setPTAmount('50%')">50%</button>
         <button type="button" class="pt-quick-btn" onclick="setPTAmount('100%')">MAX</button>
+        <div class="pt-tpsl-wrap" title="Optional auto Take-Profit % and Stop-Loss % (auto-closes on live tick)">
+          <input class="pt-tpsl-in tp" id="ptTpIn" type="number" min="0.5" max="500" step="0.5" placeholder="TP%" aria-label="Take Profit Percent">
+          <input class="pt-tpsl-in sl" id="ptSlIn" type="number" min="0.5" max="95" step="0.5" placeholder="SL%" aria-label="Stop Loss Percent">
+        </div>
       </div>
       <div class="pt-actions">
         <button type="button" class="pt-btn-buy" onclick="openSimPosition('long')" title="Open simulated Long position">▲ BUY / LONG</button>
@@ -453,6 +495,7 @@
 
       <!-- RIGHT PANEL — indicators + draw tools sidebar -->
       <div class="right-panel" id="rightPanel">
+        <button type="button" class="rp-collapse-btn" id="rpCollapseBtn" onclick="toggleRightPanel()" title="Collapse / Expand Indicators &amp; Draw Rail">⟩</button>
 
         <!-- INDICATORS -->
         <div class="rp-section-title">INDICATORS</div>
@@ -593,8 +636,13 @@
       <div class="tm-bar">
         <span class="tm-icon">⏳</span>
         <span class="tm-label">Time Machine</span>
+        <input type="number" class="tm-amt" id="tmAmt" value="1000" min="1" step="50" title="Investment Amount ($ USD)" aria-label="Time Machine Investment Amount">
+        <select class="tm-mode" id="tmMode" title="Lump Sum vs Weekly Dollar-Cost Averaging" aria-label="Time Machine Strategy">
+          <option value="lump">Lump Sum</option>
+          <option value="dca">Weekly DCA</option>
+        </select>
         <input type="date" class="tm-input" id="tmDate" max="">
-        <button class="tm-go" onclick="runTimeMachine()">LOOK UP PRICE</button>
+        <button class="tm-go" onclick="runTimeMachine()">LOOK UP</button>
         <div class="tm-loading" id="tmLoading"><div class="spin" style="width:12px;height:12px;border-width:1.5px;"></div> Searching history…</div>
         <div class="tm-result-inner" id="tmResult"></div>
       </div>
@@ -621,6 +669,232 @@
 </div>
 </div>
 
+<!-- MARKETS EXPLORER TAB -->
+<section id="marketsSec" class="v10-workspace" style="display:none;">
+  <div class="v10-wrap">
+    <div class="mkt-hero">
+      <div class="mkt-hero-left">
+        <div class="mkt-title-row">
+          <h1 class="v10-title">🌐 LIVE CRYPTO MARKETS</h1>
+          <span class="mkt-live-pill" id="mktLivePill" title="Live real-time prices streaming via Coinbase &amp; Kraken WebSockets"><span class="ch-live-dot"></span>LIVE FEED · <span id="mktLiveCount">0</span> STREAMING</span>
+        </div>
+        <p class="v10-sub">Real-time streaming prices across top tokens + 18,000+ market search — click any row for instant live charts.</p>
+      </div>
+      <div class="mkt-hero-actions">
+        <button type="button" class="v10-btn accent" onclick="openMcapWhatIfModal()">⚖️ Market Cap What-If</button>
+        <button type="button" class="v10-btn" onclick="openTimeTravelGame('daily')">🔥 Daily Mystery Chart</button>
+        <button type="button" class="v10-btn" onclick="refreshMarketsView()">↻ Refresh</button>
+      </div>
+    </div>
+
+    <div class="mkt-kpis" id="mktKpis">
+      <div class="mkt-kpi"><span class="mkt-kpi-l">TOP 24H GAINER</span><span class="mkt-kpi-v pos" id="mktTopGainer">—</span></div>
+      <div class="mkt-kpi"><span class="mkt-kpi-l">TOP 24H LOSER</span><span class="mkt-kpi-v neg" id="mktTopLoser">—</span></div>
+      <div class="mkt-kpi"><span class="mkt-kpi-l">FEAR &amp; GREED</span><span class="mkt-kpi-v" id="mktFgSnap">—</span></div>
+      <div class="mkt-kpi"><span class="mkt-kpi-l">WATCHLIST</span><span class="mkt-kpi-v hl-cyan" id="mktWlCount">—</span></div>
+    </div>
+
+    <div class="mkt-controls">
+      <input type="text" id="mktSearch" class="mkt-search" placeholder="🔍 Filter by name or symbol (BTC, SOL, SNEK, AI…)" oninput="onMarketsSearch(this.value)">
+      <select id="mktSort" class="mkt-sort-sel" onchange="onMarketsSort(this.value)" aria-label="Sort markets">
+        <option value="market_cap_desc">Market Cap ↓</option>
+        <option value="price_change_desc_24h">Top 24h Gainers 🔥</option>
+        <option value="price_change_asc_24h">Top 24h Losers 🩸</option>
+        <option value="volume_desc">24h Volume ↓</option>
+        <option value="gecko_desc">Trending Activity ⚡</option>
+        <option value="market_cap_asc">Market Cap ↑</option>
+      </select>
+    </div>
+
+    <div class="mkt-sectors" id="mktSectors">
+      <button type="button" class="mkt-chip active" onclick="onMarketsCat(this, '')">🔥 All</button>
+      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'artificial-intelligence')">🧠 AI</button>
+      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'meme-token')">🐶 Meme</button>
+      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'solana-ecosystem')">☀️ Solana</button>
+      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'cardano-ecosystem')">🔵 Cardano</button>
+      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'layer-1')">⛓ Layer 1</button>
+      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'layer-2')">⚡ Layer 2</button>
+      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'decentralized-finance-defi')">🏦 DeFi</button>
+      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'gaming')">🎮 Gaming</button>
+      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'real-world-assets-rwa')">🏛 RWA</button>
+      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'stablecoins')">💵 Stablecoins</button>
+    </div>
+
+    <div class="mkt-table-wrap">
+      <table class="mkt-table">
+        <thead>
+          <tr>
+            <th class="col-star">★</th>
+            <th class="col-rk">#</th>
+            <th>Token</th>
+            <th class="num">Price</th>
+            <th class="num">24h %</th>
+            <th class="num hide-sm">Market Cap</th>
+            <th class="num hide-md">24h Volume</th>
+            <th class="hide-md">Momentum</th>
+            <th class="num">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="mktTableBody">
+          <tr><td colspan="9" class="mkt-loading-cell"><div class="spin" style="margin:0 auto 10px;"></div>Loading live market data…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="mkt-pg" id="mktPg"></div>
+  </div>
+</section>
+
+<!-- UNIFIED PORTFOLIO & PAPER TRADING WORKSPACE -->
+<section id="portfolioSec" class="v10-workspace" style="display:none;">
+  <div class="v10-wrap">
+    <div class="mkt-hero pf-hero">
+      <div class="mkt-hero-left">
+        <div class="mkt-title-row">
+          <h1 class="v10-title">💼 PORTFOLIO &amp; PAPER TRADING</h1>
+          <span class="pf-priv-pill">🔒 100% Private · Stored Locally</span>
+        </div>
+        <p class="v10-sub">Track your real holdings with live streaming valuations, or sharpen your edge with $10,000 simulated paper trading.</p>
+      </div>
+      <div class="pf-subtabs">
+        <button type="button" class="pf-subtab active" id="pfTabHoldings" onclick="setPortfolioSubTab('holdings')">💰 My Holdings</button>
+        <button type="button" class="pf-subtab" id="pfTabPaper" onclick="setPortfolioSubTab('paper')">🎮 Paper Trading ($10K)</button>
+      </div>
+    </div>
+
+    <!-- SUB-TAB 1: REAL PRIVATE HOLDINGS -->
+    <div id="pfHoldingsPane" class="pf-pane">
+      <div class="mkt-kpis pf-kpis" id="pfHoldKpis">
+        <div class="mkt-kpi pf-kpi-accent"><span class="mkt-kpi-l">TOTAL PORTFOLIO VALUE</span><span class="mkt-kpi-v hl-cyan" id="pfTotalVal">$0.00</span><span class="pf-kpi-sub" id="pfTotalSub">0 assets tracked</span></div>
+        <div class="mkt-kpi"><span class="mkt-kpi-l">TOTAL COST BASIS</span><span class="mkt-kpi-v" id="pfTotalCost">$0.00</span><span class="pf-kpi-sub" id="pfCostSub">Total capital invested</span></div>
+        <div class="mkt-kpi"><span class="mkt-kpi-l">UNREALIZED P&amp;L</span><span class="mkt-kpi-v" id="pfTotalPnl">$0.00 (0.0%)</span><span class="pf-kpi-sub" id="pfPnlSub">Live mark-to-market</span></div>
+        <div class="mkt-kpi"><span class="mkt-kpi-l">TOP PERFORMER</span><span class="mkt-kpi-v pos" id="pfBestAsset">—</span><span class="pf-kpi-sub" id="pfBestSub">Highest % return</span></div>
+      </div>
+
+      <div class="pf-top-grid">
+        <!-- LEFT: ALLOCATION DONUT -->
+        <div class="pf-card pf-donut-card">
+          <div class="pf-card-hdr">
+            <span>📊 Allocation Breakdown</span>
+            <span class="pf-count-pill" id="pfAllocCount">0 Assets</span>
+          </div>
+          <div class="pf-donut-body">
+            <canvas id="pfDonutCanvas" width="220" height="220"></canvas>
+            <div id="pfDonutLegend" class="pf-donut-legend"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT: DEDICATED ADD / EDIT HOLDING FORM WITH CUSTOM TOKEN PICKER -->
+        <div class="pf-card pf-form-card">
+          <div class="pf-card-hdr">
+            <span id="pfFormTitle">➕ Add Holding</span>
+            <button type="button" class="v10-btn sm" id="pfCancelEditBtn" onclick="cancelEditHolding()" style="display:none;">✕ Cancel Edit</button>
+          </div>
+
+          <div class="pf-quick-coins" aria-label="Popular quick-select tokens">
+            <span class="pf-quick-lbl">QUICK PICK:</span>
+            <button type="button" class="pf-qchip" data-sym="BTC" onclick="quickPickPortfolioToken('BTC')">BTC</button>
+            <button type="button" class="pf-qchip" data-sym="ETH" onclick="quickPickPortfolioToken('ETH')">ETH</button>
+            <button type="button" class="pf-qchip" data-sym="SOL" onclick="quickPickPortfolioToken('SOL')">SOL</button>
+            <button type="button" class="pf-qchip" data-sym="ADA" onclick="quickPickPortfolioToken('ADA')">ADA</button>
+            <button type="button" class="pf-qchip" data-sym="BNB" onclick="quickPickPortfolioToken('BNB')">BNB</button>
+            <button type="button" class="pf-qchip" data-sym="XRP" onclick="quickPickPortfolioToken('XRP')">XRP</button>
+            <button type="button" class="pf-qchip" data-sym="DOGE" onclick="quickPickPortfolioToken('DOGE')">DOGE</button>
+            <button type="button" class="pf-qchip" data-sym="SNEK" onclick="quickPickPortfolioToken('SNEK')">SNEK</button>
+          </div>
+
+          <form class="pf-add-form-v2" id="pfAddForm" onsubmit="addPortfolioHolding(event)">
+            <div class="pf-field pf-token-field">
+              <label for="pfCoinIn">Select Token <span class="pf-live-hint" id="pfSelectedLiveHint"></span></label>
+              <div class="pf-picker-wrap" id="pfPickerWrap">
+                <span class="pf-picker-ico" id="pfPickerIco">🔍</span>
+                <input id="pfCoinIn" type="text" placeholder="Search any token by name or symbol (e.g. Bitcoin, SOL, SNEK…)" required autocomplete="off" onfocus="openPfTokenDropdown()" oninput="onPfTokenInput(this.value)" onkeydown="handlePfTokenKey(event)">
+                <button type="button" class="pf-picker-clr" id="pfCoinClearBtn" onclick="clearPfTokenInput()" title="Clear token" style="display:none;">✕</button>
+                <div class="pf-token-drop" id="pfTokenDrop" role="listbox"></div>
+              </div>
+            </div>
+
+            <div class="pf-num-row">
+              <div class="pf-field">
+                <label for="pfQtyIn">Quantity Owned</label>
+                <input id="pfQtyIn" type="number" step="any" min="0.00000001" placeholder="e.g. 0.5" required oninput="updatePfFormPreview()">
+              </div>
+              <div class="pf-field">
+                <div class="pf-lbl-row">
+                  <label for="pfAvgIn">Avg Buy Price ($)</label>
+                  <button type="button" class="pf-use-live-btn" id="pfUseLiveBtn" onclick="useLivePriceForHolding()" title="Fill with current live price">Use Live</button>
+                </div>
+                <input id="pfAvgIn" type="number" step="any" min="0" placeholder="Leave blank for live price" oninput="updatePfFormPreview()">
+              </div>
+            </div>
+
+            <div class="pf-form-preview" id="pfFormPreview">Select a token and enter quantity to preview live valuation.</div>
+
+            <div class="pf-form-actions">
+              <button type="submit" class="v10-btn accent pf-submit-btn" id="pfSubmitBtn">+ Save Holding to Portfolio</button>
+            </div>
+            <div class="pf-form-footnotes">
+              <span>🔒 Browser-only storage</span>
+              <span>📡 Live WebSocket pricing</span>
+              <span>✏️ Click any row’s pencil to edit</span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- FULL-WIDTH HOLDINGS TABLE CARD -->
+      <div class="pf-card pf-table-card">
+        <div class="pf-card-hdr">
+          <span>📋 Your Holdings <span class="pf-hdr-sub" id="pfHoldingsCountBadge">0 assets</span></span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="v10-btn sm" onclick="smExportData()">💾 Backup JSON</button>
+            <button type="button" class="v10-btn sm" onclick="triggerImportData()">📂 Restore</button>
+          </div>
+        </div>
+        <div id="pfHoldingsList" class="pf-holdings-table-wrap"></div>
+      </div>
+    </div>
+
+    <!-- SUB-TAB 2: PAPER TRADING DASHBOARD -->
+    <div id="pfPaperPane" class="pf-pane" style="display:none;">
+      <div class="mkt-kpis pf-kpis" id="pfPaperKpis"></div>
+
+      <div class="pf-paper-grid">
+        <div class="pf-card pf-equity-card">
+          <div class="pf-card-hdr">
+            <span>📈 Equity Curve &amp; Performance</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="v10-btn sm accent" onclick="showTab('chart');if(!SIM.active)togglePaperTrading();">⚡ Trade on Chart</button>
+              <button type="button" class="v10-btn sm" onclick="resetSimWallet();renderPortfolioWorkspace();">↺ Reset $10K</button>
+            </div>
+          </div>
+          <div class="pf-equity-wrap">
+            <canvas id="pfEquityCanvas" width="660" height="230"></canvas>
+          </div>
+        </div>
+
+        <div class="pf-card pf-badges-card">
+          <div class="pf-card-hdr">
+            <span>🏅 Trader Rank &amp; Achievements</span>
+            <span class="pf-rank-pill" id="pfTraderRank">🥉 Novice Chartist</span>
+          </div>
+          <div class="pf-badge-prog-wrap">
+            <div class="pf-badge-prog-track"><div class="pf-badge-prog-fill" id="pfBadgeProgFill" style="width:0%;"></div></div>
+          </div>
+          <div id="pfBadgesGrid" class="pf-badges-grid"></div>
+        </div>
+      </div>
+
+      <div class="pf-card pf-table-card">
+        <div class="pf-card-hdr">
+          <span>📋 Active Positions &amp; Closed Trade Journal</span>
+          <button type="button" class="v10-btn sm accent" onclick="openPnLModal()">📸 Share PnL Flex Card</button>
+        </div>
+        <div id="pfPaperJournal" class="pf-journal-list"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- LEARN TAB -->
 <div id="learnSec">
 
@@ -645,7 +919,7 @@
     <div class="ls-launch-card game" onclick="openTimeTravelGame()">
       <div class="ls-launch-top">
         <span class="ls-launch-badge flame">🎮 INTERACTIVE GAME</span>
-        <span class="ls-launch-pill">8 Blind Scenarios</span>
+        <span class="ls-launch-pill">12 Scenarios · Daily Mode</span>
       </div>
       <div class="ls-launch-title">Time Travel Trader Challenge</div>
       <div class="ls-launch-desc">Trade blind historical crypto setups with masked tickers and dates. Pick Long or Short, reveal future candles, build your win streak, and flex your PnL cards!</div>
@@ -1224,6 +1498,9 @@
       <div class="sm-divider"></div>
       <div class="sm-section-title">⌨ Keyboard Shortcuts</div>
       <div class="sm-shortcuts">
+        <span><code>/</code> or <code>⌘K</code> Jump</span>
+        <span><code>W</code> Tokens Panel</span>
+        <span><code>Z</code> Focus Chart</span>
         <span><code>1</code>–<code>7</code> Timeframe</span>
         <span><code>C</code>/<code>L</code> Candle/Line</span>
         <span><code>P</code> Patterns</span>
@@ -1237,6 +1514,10 @@
       <button class="sm-btn" onclick="smExportData()">
         <span class="sm-btn-icon">💾</span>Export All Data (JSON)
       </button>
+      <button class="sm-btn" onclick="triggerImportData()">
+        <span class="sm-btn-icon">📂</span>Import Backup (JSON)
+      </button>
+      <input type="file" id="smImportFile" accept="application/json,.json" style="display:none;" onchange="handleImportDataFile(this)">
       <button class="sm-btn danger" onclick="smClearDrawings()">
         <span class="sm-btn-icon">✏️</span>Clear All Drawings
       </button>
@@ -1309,8 +1590,15 @@
 <div id="timeTravelModal" class="m-bg hide" onclick="if(event.target===this)closeTimeTravelGame()">
   <div class="tt-modal-box">
     <div class="sm-hdr">
-      <div class="sm-title">🎮 TIME TRAVEL TRADER CHALLENGE</div>
+      <div class="sm-title">🎮 DAILY MYSTERY CHART &amp; CHALLENGE</div>
       <button class="sm-close" onclick="closeTimeTravelGame()">✕</button>
+    </div>
+
+    <!-- Daily vs Practice Mode Tabs -->
+    <div class="tt-mode-bar">
+      <button type="button" class="tt-mode-tab active" id="ttTabDaily" onclick="setTTGameMode('daily')">🔥 Daily Mystery Chart</button>
+      <button type="button" class="tt-mode-tab" id="ttTabPractice" onclick="setTTGameMode('practice')">🎲 Endless Practice</button>
+      <span class="tt-daily-meta" id="ttDailyMeta"></span>
     </div>
 
     <!-- Gamified Stats Bar -->
@@ -1337,7 +1625,7 @@
     <!-- Scenario Header -->
     <div class="tt-scenario-box">
       <div class="tt-scenario-meta">
-        <span class="tt-sc-badge" id="ttScenarioBadge">🔒 MYSTERY MARKET #1 OF 8</span>
+        <span class="tt-sc-badge" id="ttScenarioBadge">🔒 MYSTERY MARKET #1 OF 12</span>
         <span class="tt-sc-tf">Timeframe: Daily Candles</span>
         <span class="tt-sc-state" id="ttScenarioState">Decision Pending</span>
       </div>
@@ -1391,8 +1679,9 @@
         </div>
       </div>
       <div class="tt-outcome-actions">
-        <button class="tt-next-btn" onclick="nextTTGameScenario()">🔄 Next Challenge Scenario &rarr;</button>
-        <button class="tt-flex-btn" onclick="shareTTGamePnL()">📸 Flex Result on 𝕏</button>
+        <button class="tt-copy-daily-btn" id="ttCopyDailyBtn" onclick="copyDailyChallengeResult()" style="display:none;">📋 Copy Daily Result</button>
+        <button class="tt-next-btn" id="ttNextBtn" onclick="nextTTGameScenario()">🔄 Next Practice Scenario &rarr;</button>
+        <button class="tt-flex-btn" onclick="shareTTGamePnL()">📸 Flex Result Card</button>
       </div>
     </div>
   </div>
@@ -1420,6 +1709,90 @@
 
     <div class="pat-guide-grid" id="patGuideGrid">
       <!-- Populated dynamically by renderPatternGuide() -->
+    </div>
+  </div>
+</div>
+
+<!-- COMMAND PALETTE MODAL (/ or Cmd+K) -->
+<div id="cmdPaletteModal" class="m-bg hide" onclick="if(event.target===this)closeCommandPalette()">
+  <div class="cmd-modal-box">
+    <div class="cmd-input-row">
+      <span class="cmd-ico">🔍</span>
+      <input type="text" id="cmdInput" class="cmd-input" placeholder="Jump to any coin, timeframe, indicator, or tool… (e.g. SOL, 90d, RSI, Daily, What-If)" oninput="renderCommandPalette(this.value)" onkeydown="handleCommandPaletteKey(event)" autocomplete="off">
+      <kbd class="cmd-esc-kbd" onclick="closeCommandPalette()">ESC</kbd>
+    </div>
+    <div class="cmd-list" id="cmdList"></div>
+    <div class="cmd-footer">
+      <span>↑↓ Navigate</span><span>↵ Open</span><span>ESC Close</span>
+    </div>
+  </div>
+</div>
+
+<!-- MARKET CAP WHAT-IF CALCULATOR MODAL -->
+<div id="mcapModal" class="m-bg hide" onclick="if(event.target===this)closeMcapWhatIfModal()">
+  <div class="mcap-modal-box">
+    <div class="sm-hdr">
+      <div class="sm-title">⚖️ MARKET CAP WHAT-IF CALCULATOR</div>
+      <button class="sm-close" onclick="closeMcapWhatIfModal()">✕</button>
+    </div>
+    <div class="mcap-body">
+      <p class="mcap-intro">Cheap unit price doesn't mean small market cap. See what any token's price would be if it reached another coin's market cap!</p>
+      <div class="mcap-pickers">
+        <div class="mcap-pick-col">
+          <label for="mcapTokenAIn">Token A (Your Coin)</label>
+          <input id="mcapTokenAIn" type="text" list="mcapCoinList" class="mcap-in" placeholder="e.g. SOL, ADA, SNEK…" oninput="computeMcapWhatIf()">
+          <div class="mcap-quick-row">
+            <button type="button" onclick="setMcapToken('A','solana')">SOL</button>
+            <button type="button" onclick="setMcapToken('A','cardano')">ADA</button>
+            <button type="button" onclick="setMcapToken('A','dogecoin')">DOGE</button>
+            <button type="button" onclick="setMcapToken('A','ripple')">XRP</button>
+            <button type="button" onclick="setMcapToken('A','snek')">SNEK</button>
+          </div>
+        </div>
+        <div class="mcap-vs-badge">IF IT HAD</div>
+        <div class="mcap-pick-col">
+          <label for="mcapTokenBIn">Token B (Target MCap)</label>
+          <input id="mcapTokenBIn" type="text" list="mcapCoinList" class="mcap-in" placeholder="e.g. BTC, ETH, DOGE…" oninput="computeMcapWhatIf()">
+          <div class="mcap-quick-row">
+            <button type="button" onclick="setMcapToken('B','bitcoin')">BTC</button>
+            <button type="button" onclick="setMcapToken('B','ethereum')">ETH</button>
+            <button type="button" onclick="setMcapToken('B','solana')">SOL</button>
+            <button type="button" onclick="setMcapToken('B','binancecoin')">BNB</button>
+            <button type="button" onclick="setMcapToken('B','dogecoin')">DOGE</button>
+          </div>
+        </div>
+      </div>
+      <datalist id="mcapCoinList"></datalist>
+
+      <div class="mcap-result-card" id="mcapResultCard"></div>
+
+      <div class="mcap-actions">
+        <button type="button" class="v10-btn accent" onclick="copyMcapShareText()">📋 Copy Share Summary</button>
+        <button type="button" class="v10-btn" onclick="copyMcapDeepLink()">🔗 Copy What-If Link</button>
+        <button type="button" class="v10-btn" onclick="swapMcapTokens()">⇄ Swap A / B</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CHART SNAPSHOT & DEEP LINK SHARE MODAL -->
+<div id="snapshotModal" class="m-bg hide" onclick="if(event.target===this)closeChartSnapshotModal()">
+  <div class="pnl-modal-box" style="width:min(740px,96vw);">
+    <div class="sm-hdr">
+      <div class="sm-title">📸 SHARE CHART SNAPSHOT &amp; LINK</div>
+      <button class="sm-close" onclick="closeChartSnapshotModal()">✕</button>
+    </div>
+    <div style="padding:14px 16px;display:flex;flex-direction:column;align-items:center;gap:12px;">
+      <canvas id="snapshotCanvas" width="1200" height="720" style="max-width:100%;height:auto;border-radius:10px;border:1px solid var(--border);box-shadow:0 10px 30px rgba(0,0,0,.45);"></canvas>
+      <div class="snap-link-row">
+        <input type="text" id="snapLinkIn" class="snap-link-in" readonly aria-label="Direct Shareable Chart Link">
+        <button type="button" class="v10-btn accent" onclick="copyShareDeepLink()">📋 Copy Link</button>
+      </div>
+      <div class="pnl-action-btns" style="display:flex;gap:8px;width:100%;justify-content:center;flex-wrap:wrap;">
+        <button type="button" class="pnl-btn-share" onclick="nativeShareChartSnapshot()">📲 Share Snapshot</button>
+        <button type="button" class="pt-btn-share" style="padding:8px 14px;font-size:.76rem;" onclick="downloadChartSnapshot()">💾 Download PNG</button>
+        <button type="button" class="pt-btn-buy" style="padding:8px 14px;font-size:.76rem;" onclick="copyChartSnapshot()">📋 Copy Image</button>
+      </div>
     </div>
   </div>
 </div>

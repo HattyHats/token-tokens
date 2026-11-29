@@ -461,6 +461,8 @@ const ST={
     {id:'ripple',name:'XRP',symbol:'XRP'},
     {id:'dogecoin',name:'Dogecoin',symbol:'DOGE'},
   ],
+  watchlists: null,
+  activeWlName: 'Main',
   tf:'30',ct:'candle',
   inds:new Set(),candles:[],
   showPatterns:false,
@@ -613,6 +615,78 @@ const TT_SCENARIOS = [
       5.5, 7.8, 9.2, -2.4, 12.5, 14.8, -4.5, 16.2, 18.5, 15.0
     ],
     takeaway: "'The longer the base, the higher in space.' Prolonged sideways accumulation exhausts weak hands. Reclaiming the 200-day SMA triggers systematic momentum algorithmic inflows."
+  },
+  {
+    id: 9,
+    title: "Major Protocol Upgrade — Sell The News",
+    desc: "After rallying 100% into a highly anticipated network consensus upgrade, price stalls under resistance with declining spot volume on launch day.",
+    realAsset: "Ethereum (ETH)",
+    realDate: "September 2022 — Post-Merge Distribution ($1,650 -> $1,280)",
+    winSide: "short",
+    baseP: 1180,
+    preDeltas: [
+      0, 3.2, 4.1, -1.5, 5.2, 2.8, -2.0, 4.5, 3.1, -1.8,
+      2.6, 1.4, -2.4, 3.5, 2.2, -1.1, 1.8, 0.9, -1.6, 2.4,
+      1.1, -0.8, 1.5, -1.2, 0.9, -1.5, 0.6, -0.9, 0.4, -0.7
+    ],
+    revealDeltas: [
+      -5.8, -7.4, -4.2, 2.1, -6.5, -3.8, 1.9, -4.4, -2.8, 1.2
+    ],
+    takeaway: "Priced-in catalysts often produce sharp 'sell-the-news' flushes once short-term speculators rush to take profits simultaneously."
+  },
+  {
+    id: 10,
+    title: "Multi-Year Descending Wedge Resolution",
+    desc: "Price compressed inside a tight wedge for months while printing bullish momentum divergence near long-term range lows. Sudden legal clarity sparks massive volume.",
+    realAsset: "XRP (XRP)",
+    realDate: "July 2023 — Landmark Court Ruling Breakout ($0.47 -> $0.82)",
+    winSide: "long",
+    baseP: 0.48,
+    preDeltas: [
+      0, -1.2, 0.8, -0.9, 1.1, -0.6, -1.1, 0.7, -0.5, 0.9,
+      -0.8, 0.6, -0.4, 0.5, -0.7, 0.4, -0.3, 0.6, -0.5, 0.3,
+      -0.4, 0.5, -0.2, 0.4, -0.3, 0.2, -0.2, 0.3, -0.1, 0.4
+    ],
+    revealDeltas: [
+      38.5, 22.4, -8.2, 6.5, 9.2, -4.1, 5.8, -3.2, 4.5, 3.1
+    ],
+    takeaway: "Tight multi-month volatility compression acts like a coiled spring. Fundamental catalysts combined with clean technical breakouts generate explosive repricing."
+  },
+  {
+    id: 11,
+    title: "Memecoin Cup-and-Handle Accumulation",
+    desc: "After a 70% cool-off from initial listing hype, price carves a rounded 4-month base followed by a shallow handle pullback on shrinking volume.",
+    realAsset: "Pepe (PEPE)",
+    realDate: "February to March 2024 — Memecoin Supercycle Breakout",
+    winSide: "long",
+    baseP: 0.0000012,
+    preDeltas: [
+      0, -2.1, -1.8, 1.2, -1.5, 0.9, -0.8, 1.4, 1.8, -0.9,
+      2.2, 1.6, -0.7, 2.5, 1.9, -1.1, 2.8, 2.1, -1.4, -0.9,
+      -0.6, 0.8, -0.5, 0.9, -0.4, 1.1, 0.7, 1.4, 1.8, 2.2
+    ],
+    revealDeltas: [
+      18.5, 26.4, 34.2, -9.5, 28.0, 22.5, -7.8, 19.4, 15.2, 12.0
+    ],
+    takeaway: "Rounded accumulation bases followed by shallow low-volume handles shake out impatient holders before high-beta momentum expansion."
+  },
+  {
+    id: 12,
+    title: "Bear Market Relief Rally Into Resistance",
+    desc: "Price bounced 28% inside a primary downtrend right into prior structural support-turned-resistance and the descending 100-day moving average.",
+    realAsset: "Bitcoin (BTC)",
+    realDate: "August 2022 — $25,000 Resistance Rejection to $19,500",
+    winSide: "short",
+    baseP: 19800,
+    preDeltas: [
+      0, 1.8, 2.4, -1.2, 2.1, 1.5, -0.9, 2.8, 1.2, -1.4,
+      1.9, 0.8, -1.1, 1.6, 1.1, -0.8, 1.4, 0.9, -0.7, 1.2,
+      0.6, -0.9, 1.1, 0.5, -0.6, 0.8, 0.4, -0.5, 0.3, -0.4
+    ],
+    revealDeltas: [
+      -3.8, -5.2, -6.4, 1.5, -4.1, -2.9, 1.2, -3.5, -2.4, -1.8
+    ],
+    takeaway: "Counter-trend bear-market rallies frequently stall at former breakdown shelves (S/R flips). Respecting the dominant higher-timeframe trend avoids catching falling knives."
   }
 ];
 
@@ -640,6 +714,7 @@ const TT_STATE = {
   bestStreak: 0,
   xp: 0,
   scenarioIdx: 0,
+  mode: 'daily',
   side: 'long',
   bet: 1000,
   isRevealing: false,
@@ -647,6 +722,8 @@ const TT_STATE = {
   revealStep: 0,
   animTimer: null
 };
+window.TT_SCENARIOS = TT_SCENARIOS;
+window.TT_STATE = TT_STATE;
 
 function loadTTGameStats(){
   try {
@@ -703,7 +780,7 @@ function updateTTGameUI(){
   if(desc)  desc.textContent = sc.desc;
 }
 
-function openTimeTravelGame(){
+function openTimeTravelGame(mode){
   loadTTGameStats();
   const modal = document.getElementById('timeTravelModal');
   if(!modal) return;
@@ -730,9 +807,13 @@ function openTimeTravelGame(){
   const pill = document.getElementById('ttLivePnLPill');
   if(pill) pill.style.display = 'none';
 
-  updateTTGameUI();
-  setTTGameSide(TT_STATE.side);
-  renderTTGameCanvas(0);
+  if(typeof window.applyTTGameMode === 'function'){
+    window.applyTTGameMode(mode || TT_STATE.mode || 'daily');
+  } else {
+    updateTTGameUI();
+    setTTGameSide(TT_STATE.side);
+    renderTTGameCanvas(0);
+  }
 }
 
 function closeTimeTravelGame(){
@@ -1009,9 +1090,17 @@ function finalizeTTGameOutcome(){
     isWin ? 'success' : 'warn',
     4000
   );
+
+  if(typeof window.onTTGameFinalized === 'function'){
+    window.onTTGameFinalized(TT_STATE.lastOutcome);
+  }
 }
 
 function nextTTGameScenario(){
+  if(TT_STATE.mode === 'daily' && typeof window.setTTGameMode === 'function'){
+    window.setTTGameMode('practice');
+    return;
+  }
   TT_STATE.scenarioIdx = (TT_STATE.scenarioIdx + 1) % TT_SCENARIOS.length;
   saveTTGameStats();
 
@@ -1350,14 +1439,25 @@ window.filterPatternGuide = filterPatternGuide;
 
 window.ST = ST;
 
-// ── Drawing Tools State ──────────────────────────────────────────────────────
+// ── Drawing Tools State (Per-Coin Storage) ──────────────────────────────────
 const DRW = {
   tool:   null,        // 'line'|'hline'|'ray'|'rect'|'fib'|'note'|null
   color:  '#00d4ff',   // active draw color
-  drawings: [],        // completed drawings [{type,color,...price/candle coords}]
+  byCoin: {},          // { [coinId]: [{type,color,...}] }
+  drawings: [],        // active coin's completed drawings array
   pending: null,       // drawing in progress {type,color,p1:{gi,price},p2:{gi,price}|null}
 };
 window.DRW = DRW;
+
+function syncDrawingsForCoin(coinId){
+  const key = coinId || (ST.coin && ST.coin.id) || 'bitcoin';
+  if(!DRW.byCoin || typeof DRW.byCoin !== 'object') DRW.byCoin = {};
+  if(!Array.isArray(DRW.byCoin[key])) DRW.byCoin[key] = [];
+  DRW.drawings = DRW.byCoin[key];
+  DRW.pending = null;
+  if(typeof updateDrawCount === 'function') updateDrawCount();
+}
+window.syncDrawingsForCoin = syncDrawingsForCoin;
 
 // Convert canvas pixel X → candle index (within visible range)
 function pxToCandleIdx(mx, canvasW) {
@@ -1470,7 +1570,9 @@ function undoDraw() {
 }
 
 function clearDrawings() {
-  DRW.drawings = [];
+  const key = (ST.coin && ST.coin.id) || 'bitcoin';
+  DRW.byCoin[key] = [];
+  DRW.drawings = DRW.byCoin[key];
   DRW.pending  = null;
   updateDrawCount();
   renderChart();
@@ -1824,6 +1926,7 @@ const LivePriceEngine = {
           product_ids: productIds,
           channels: ['ticker']
         }));
+        if(typeof window.resubscribeLiveMarkets === 'function') window.resubscribeLiveMarkets();
       };
 
       this.cbWs.onmessage = (event) => {
@@ -1865,6 +1968,8 @@ const LivePriceEngine = {
           pair: pairs,
           subscription: { name: 'ticker' }
         }));
+        this.subscribedKraken = new Set(pairs);
+        if(typeof window.resubscribeLiveMarkets === 'function') window.resubscribeLiveMarkets();
       };
       this.krakenWs.onmessage = (event) => {
         try {
@@ -1985,6 +2090,56 @@ const LivePriceEngine = {
     }
   },
 
+  async subscribeBatch(symbols){
+    if(!Array.isArray(symbols) || !symbols.length) return;
+    const cleanSyms = [...new Set(symbols.map(s => String(s || '').toUpperCase()).filter(Boolean))];
+    // 1. Coinbase Exchange WebSocket batch subscribe (filtered to valid USD pairs to avoid error disconnects)
+    try {
+      let cbList = StorageCache.get('cb_usd_pairs_v1');
+      if(!Array.isArray(cbList) || !cbList.length){
+        await hasCoinbaseUSD('BTC');
+        cbList = StorageCache.get('cb_usd_pairs_v1') || [];
+      }
+      const cbSet = new Set(Array.isArray(cbList) ? cbList : []);
+      const toSub = cleanSyms
+        .filter(s => (cbSet.size === 0 || cbSet.has(s)) && !this.subscribedCb.has(`${s}-USD`))
+        .slice(0, 60)
+        .map(s => `${s}-USD`);
+      if(toSub.length && this.cbWs && this.cbWs.readyState === WebSocket.OPEN){
+        toSub.forEach(p => this.subscribedCb.add(p));
+        this.cbWs.send(JSON.stringify({
+          type: 'subscribe',
+          product_ids: toSub,
+          channels: ['ticker']
+        }));
+      }
+    } catch(e){}
+
+    // 2. Kraken WebSocket batch subscribe for high-cap pairs (covers TRX, TON, XMR, ZEC, etc.)
+    try {
+      const KRAKEN_WS_MAP = {
+        BTC:'XBT/USD', ETH:'ETH/USD', SOL:'SOL/USD', XRP:'XRP/USD', DOGE:'XDG/USD', ADA:'ADA/USD',
+        TRX:'TRX/USD', TON:'TON/USD', DOT:'DOT/USD', LTC:'LTC/USD', AVAX:'AVAX/USD', LINK:'LINK/USD',
+        SUI:'SUI/USD', UNI:'UNI/USD', AAVE:'AAVE/USD', NEAR:'NEAR/USD', ATOM:'ATOM/USD', XMR:'XMR/USD',
+        ZEC:'ZEC/USD', BCH:'BCH/USD', SHIB:'SHIB/USD', PEPE:'PEPE/USD', BONK:'BONK/USD', WIF:'WIF/USD',
+        HBAR:'HBAR/USD', XLM:'XLM/USD', ALGO:'ALGO/USD', FIL:'FIL/USD', ICP:'ICP/USD', APT:'APT/USD',
+        ARB:'ARB/USD', OP:'OP/USD', INJ:'INJ/USD', FET:'FET/USD', RENDER:'RENDER/USD', TAO:'TAO/USD',
+        ONDO:'ONDO/USD', KAS:'KAS/USD', ETC:'ETC/USD', USDT:'USDT/USD', USDC:'USDC/USD'
+      };
+      const kToSub = cleanSyms
+        .map(s => KRAKEN_WS_MAP[s])
+        .filter(p => p && !this.subscribedKraken.has(p));
+      if(kToSub.length && this.krakenWs && this.krakenWs.readyState === WebSocket.OPEN){
+        kToSub.forEach(p => this.subscribedKraken.add(p));
+        this.krakenWs.send(JSON.stringify({
+          event: 'subscribe',
+          pair: kToSub,
+          subscription: { name: 'ticker' }
+        }));
+      }
+    } catch(e){}
+  },
+
   startMicroTicks(){
     if(this.microTickTimer) clearInterval(this.microTickTimer);
     // Honest real-time UI heartbeat: refresh live paper PnL from real streamed prices without fabricating fake ticks
@@ -2030,9 +2185,20 @@ const LivePriceEngine = {
     // 2. Update Ticker items
     this.updateTickerItem(s, price, stableOpen24h);
 
-    // 3. Update active paper trading positions holding this coin
+    // 3. Update active paper trading positions holding this coin & check Auto TP / SL triggers
     if(window.SIM && Array.isArray(window.SIM.positions) && window.SIM.positions.some(p => (p.symbol||'').toUpperCase() === s)){
+      if(isReal && typeof checkSimTpSl === 'function') checkSimTpSl(s, price);
       if(typeof updateSimUI === 'function') updateSimUI();
+    }
+
+    // 3a. Notify private portfolio holdings live valuation (throttled inside handler)
+    if(typeof window.onLivePortfolioTick === 'function'){
+      window.onLivePortfolioTick(s, price);
+    }
+
+    // 3b. Stream live price ticks directly into Markets Explorer rows
+    if(typeof window.onLiveMarketTick === 'function'){
+      window.onLiveMarketTick(s, price, stableOpen24h, vol24h);
     }
 
     // 3b. Check price alerts in real time on live ticks
@@ -3481,6 +3647,9 @@ async function selectCoin(id, name, sym, img, knownPrice, knownMcap){
 
   const oldPrice = ST.coin.price;
   Object.assign(ST.coin, coin);
+  syncDrawingsForCoin(id);
+  if(typeof window.syncUrlParams === 'function') window.syncUrlParams();
+  if(typeof window.onCoinChangedCompare === 'function') window.onCoinChangedCompare();
 
   // Immediately notify LivePriceEngine with the new symbol & price, preventing ANY BTC price leak!
   if(window.LivePriceEngine){
@@ -3564,6 +3733,10 @@ function renderWL(prev){
     return`<div class="cc${on}${fl}" data-sym="${escHtml((c.symbol||'').toUpperCase())}" onclick="selectCoinByIdx(${i})">${img}
       <div class="cc-info"><div class="cc-name">${escHtml(c.name||c.symbol||'')}</div><div class="cc-sym">${escHtml(c.symbol||'')}/USD</div></div>
       <div class="cc-r"><div class="cc-price">${c.price?'$'+fP(c.price):'—'}</div><div class="cc-chg ${cls}">${c.price?sign+(c.change||0).toFixed(2)+'%':'—'}</div></div>
+      <div class="cc-move-btns" onclick="event.stopPropagation()">
+        <button class="cc-mv" onclick="moveWLItem(${i},-1,event)" title="Move up">▲</button>
+        <button class="cc-mv" onclick="moveWLItem(${i},1,event)" title="Move down">▼</button>
+      </div>
       <button class="cc-rm" onclick="removeFromWL('${escJs(c.id)}',event)">✕</button>
       <button class="cc-info-btn"
         data-id="${escHtml(c.id)}" data-name="${escHtml(c.name)}" data-sym="${escHtml(c.symbol||'')}" data-img="${escHtml(safeImg)}"
@@ -4391,6 +4564,11 @@ function renderChart(){
     }
   }
 
+  // ── Coin-vs-Coin % Performance Comparison Overlay ──
+  if(typeof window.renderCompareOverlay === 'function'){
+    window.renderCompareOverlay(ctx, vis, toX, toY, pH, PAD_T, PAD_B, PAD_L, PAD_R, W, isLight);
+  }
+
   // ── Live price dashed line + tag ──
   const lc2 = vis[vis.length-1];
   const liveY = toY(lc2.c);
@@ -5140,6 +5318,7 @@ function togglePatternScanner(){
   if(ST.showPatterns){
     showToast('🎯 Sentry Scanner Active', 'Scanning candles for institutional patterns & confluence signals…', 'success', 2500);
   }
+  if(typeof window.syncUrlParams === 'function') window.syncUrlParams();
 }
 
 function detectPatterns(candles, opts){
@@ -5467,6 +5646,11 @@ function renderPatterns(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
 
   const banner = document.getElementById('patternBanner');
   const active = patterns.length ? patterns[patterns.length - 1] : null;
+  window._latestActivePattern = active;
+  const tradeSetupBtn = document.getElementById('patTradeBtn');
+  if(tradeSetupBtn){
+    tradeSetupBtn.style.display = (ST.showPatterns && active && (active.target || active.stop)) ? 'inline-flex' : 'none';
+  }
   const lastC  = (vis && vis.length) ? vis[vis.length - 1] : null;
   const curPrice = lastC ? lastC.c : (ST.coin ? ST.coin.price || 0 : 0);
 
@@ -6030,11 +6214,13 @@ function initPaperTrading(){
     const act = isMobPT
       ? localStorage.getItem('tt_paper_active_mobile')
       : localStorage.getItem('tt_paper_active');
-    // Clean mobile defaults closed behind 💼 Trade toggle; Desktop stays active unless explicitly closed
-    SIM.active = isMobPT ? (act === '1') : (act !== '0');
+    // Keep chart clean & decluttered by default; auto-open if user enabled it or has active open positions
+    const hasOpenPos = Array.isArray(SIM.positions) && SIM.positions.length > 0;
+    SIM.active = isMobPT ? (act === '1') : (act === '1' || (act === null && hasOpenPos));
   }catch(e){}
   const bar = document.getElementById('paperTradeBar');
   const btn = document.getElementById('tradeBtn');
+  const qBtn = document.getElementById('tradeQuickBtn');
   const navBtn = document.getElementById('navTradeBtn');
   const dtBtn = document.getElementById('dtTrade');
   if(bar){
@@ -6044,6 +6230,7 @@ function initPaperTrading(){
     bar.style.display = SIM.active ? 'flex' : 'none';
   }
   if(btn) btn.classList.toggle('on', SIM.active);
+  if(qBtn) qBtn.classList.toggle('on', SIM.active);
   if(navBtn) navBtn.classList.toggle('on', SIM.active);
   if(dtBtn) dtBtn.classList.toggle('active', SIM.active);
   const shareBtn = document.getElementById('ptLastShareBtn');
@@ -6087,6 +6274,7 @@ function togglePaperTrading(){
   }catch(e){}
   const bar = document.getElementById('paperTradeBar');
   const btn = document.getElementById('tradeBtn');
+  const qBtn = document.getElementById('tradeQuickBtn');
   const navBtn = document.getElementById('navTradeBtn');
   if(bar){
     bar.classList.toggle('hidden', !SIM.active);
@@ -6095,6 +6283,7 @@ function togglePaperTrading(){
     bar.style.display = SIM.active ? 'flex' : 'none';
   }
   if(btn) btn.classList.toggle('on', SIM.active);
+  if(qBtn) qBtn.classList.toggle('on', SIM.active);
   if(navBtn) navBtn.classList.toggle('on', SIM.active);
   updateSimUI();
   renderChart();
@@ -6113,7 +6302,7 @@ function setPTAmount(val){
   }
 }
 
-function openSimPosition(side){
+function openSimPosition(side, customOpts = null){
   if(!Array.isArray(SIM.positions)){
     SIM.positions = SIM.position ? [SIM.position] : [];
   }
@@ -6125,7 +6314,7 @@ function openSimPosition(side){
   }
 
   const inp = document.getElementById('ptAmountIn');
-  let amount = parseFloat(inp?.value || '1000');
+  let amount = (customOpts && customOpts.amountUSD > 0) ? customOpts.amountUSD : parseFloat(inp?.value || '1000');
   if(!isFinite(amount) || amount < 10) amount = 1000;
 
   if(typeof SIM.balance !== 'number' || !isFinite(SIM.balance) || SIM.balance < 0){
@@ -6150,6 +6339,26 @@ function openSimPosition(side){
     return;
   }
 
+  // Compute optional Take-Profit & Stop-Loss target prices
+  let tpPrice = null, slPrice = null;
+  if(customOpts && customOpts.tpPrice > 0) tpPrice = customOpts.tpPrice;
+  if(customOpts && customOpts.slPrice > 0) slPrice = customOpts.slPrice;
+  const tpIn = document.getElementById('ptTpIn');
+  const slIn = document.getElementById('ptSlIn');
+  const tpPctVal = parseFloat(tpIn?.value || '');
+  const slPctVal = parseFloat(slIn?.value || '');
+  if(!tpPrice && isFinite(tpPctVal) && tpPctVal > 0){
+    tpPrice = side === 'long' ? price * (1 + tpPctVal / 100) : price * (1 - tpPctVal / 100);
+  }
+  if(!slPrice && isFinite(slPctVal) && slPctVal > 0){
+    slPrice = side === 'long' ? price * (1 - slPctVal / 100) : price * (1 + slPctVal / 100);
+  }
+  // Sanity-check directional validity of TP/SL
+  if(tpPrice != null && ((side === 'long' && tpPrice <= price) || (side === 'short' && tpPrice >= price))) tpPrice = null;
+  if(slPrice != null && ((side === 'long' && slPrice >= price) || (side === 'short' && slPrice <= price))) slPrice = null;
+  if(tpIn) tpIn.value = '';
+  if(slIn) slIn.value = '';
+
   const qty = amount / price;
   SIM.balance -= amount;
   const sym = (ST.coin.symbol || 'BTC').toUpperCase();
@@ -6161,6 +6370,9 @@ function openSimPosition(side){
     side,
     amountUSD: amount,
     entryPrice: price,
+    tpPrice,
+    slPrice,
+    patternSource: customOpts?.patternSource || null,
     qty,
     timestamp: Date.now()
   };
@@ -6177,16 +6389,49 @@ function openSimPosition(side){
 
   savePaperTrading();
   updateSimUI();
+  if(typeof window.renderPortfolioWorkspace === 'function') window.renderPortfolioWorkspace();
   renderChart();
+  const tpslNote = (tpPrice || slPrice)
+    ? ` · ${tpPrice ? 'TP $' + fP(tpPrice) : ''}${tpPrice && slPrice ? ' / ' : ''}${slPrice ? 'SL $' + fP(slPrice) : ''}`
+    : '';
   showToast(
     (side === 'long' ? '🟢 LONG OPENED' : '🔴 SHORT OPENED'),
-    `${side.toUpperCase()} ${qty.toFixed(4)} ${newPos.symbol} @ $${fP(price)} ($${fP(amount)}) · (${SIM.positions.length}/3 active)`,
+    `${side.toUpperCase()} ${qty.toFixed(4)} ${newPos.symbol} @ $${fP(price)} ($${fP(amount)})${tpslNote}`,
     'success',
-    3500
+    3800
   );
 }
 
-function closeSimPosition(posId, silent = false){
+function checkSimTpSl(sym, livePrice){
+  if(!SIM || !Array.isArray(SIM.positions) || !SIM.positions.length || !livePrice || livePrice <= 0) return;
+  const s = (sym || '').toUpperCase();
+  const triggered = [];
+  SIM.positions.forEach(p => {
+    if((p.symbol || '').toUpperCase() !== s) return;
+    if(p.tpPrice && p.tpPrice > 0){
+      const hitTP = (p.side === 'long' && livePrice >= p.tpPrice) || (p.side === 'short' && livePrice <= p.tpPrice);
+      if(hitTP) { triggered.push({ id: p.id, reason: 'TP', target: p.tpPrice, sym: s }); return; }
+    }
+    if(p.slPrice && p.slPrice > 0){
+      const hitSL = (p.side === 'long' && livePrice <= p.slPrice) || (p.side === 'short' && livePrice >= p.slPrice);
+      if(hitSL) { triggered.push({ id: p.id, reason: 'SL', target: p.slPrice, sym: s }); }
+    }
+  });
+  triggered.forEach(t => {
+    closeSimPosition(t.id, true, livePrice);
+    showToast(
+      t.reason === 'TP' ? `🎯 TAKE PROFIT HIT (${t.sym})` : `🛑 STOP LOSS TRIGGERED (${t.sym})`,
+      `Auto-closed at $${fP(livePrice)} (target $${fP(t.target)}). Balance: $${fP(SIM.balance)}`,
+      t.reason === 'TP' ? 'success' : 'warn',
+      4500
+    );
+    if(typeof playAlertDing === 'function') playAlertDing();
+    if(typeof window.renderPortfolioWorkspace === 'function') window.renderPortfolioWorkspace();
+  });
+}
+window.checkSimTpSl = checkSimTpSl;
+
+function closeSimPosition(posId, silent = false, overrideExitPrice = null){
   if(typeof posId === 'boolean'){
     silent = posId;
     posId = null;
@@ -6206,7 +6451,7 @@ function closeSimPosition(posId, silent = false){
   if(!pos) return;
 
   const isCurrentCoin = (ST.coin && ((ST.coin.id === pos.coinId) || ((ST.coin.symbol || '').toUpperCase() === (pos.symbol || '').toUpperCase())));
-  let exitPrice = (isCurrentCoin && window.LivePriceEngine && window.LivePriceEngine.lastPrice) ? window.LivePriceEngine.lastPrice : null;
+  let exitPrice = (overrideExitPrice && overrideExitPrice > 0) ? overrideExitPrice : ((isCurrentCoin && window.LivePriceEngine && window.LivePriceEngine.lastPrice) ? window.LivePriceEngine.lastPrice : null);
   if(!exitPrice && window.LivePriceEngine && typeof window.LivePriceEngine.getLivePrice === 'function'){
     exitPrice = window.LivePriceEngine.getLivePrice(pos.symbol);
   }
@@ -6319,6 +6564,10 @@ function filterWatchlistSector(btn, sector) {
     return;
   }
   const cat = catMap[sector] || '';
+  if(typeof window.openMarketsWithCat === 'function'){
+    window.openMarketsWithCat(cat);
+    return;
+  }
   if(typeof openModal === 'function') openModal(true);
   const catBtn = Array.from(document.querySelectorAll('.m-cats .mc')).find(b => b.getAttribute('onclick')?.includes(cat));
   if(catBtn && typeof setMCat === 'function') setMCat(catBtn, cat);
@@ -6454,6 +6703,9 @@ function updateSimUI(){
         card.className = 'pt-pos-card';
         card.id = `ptCard_${pos.id}`;
         card.setAttribute('data-id', pos.id);
+        const tpslHtml = (pos.tpPrice || pos.slPrice)
+          ? `<span class="pt-tpsl-tags">${pos.tpPrice ? `<span class="pt-tp-tag">TP $${fP(pos.tpPrice)}</span>` : ''}${pos.slPrice ? `<span class="pt-sl-tag">SL $${fP(pos.slPrice)}</span>` : ''}</span>`
+          : '';
         card.innerHTML = `
           <span class="pt-pos-side ${pos.side==='short'?'short':'long'}">${escHtml((pos.side||'long').toUpperCase())}</span>
           <div style="display:flex;flex-direction:column;gap:1px;">
@@ -6461,7 +6713,10 @@ function updateSimUI(){
               <span class="pt-pos-info" style="font-size:.65rem;color:var(--text3);">${escHtml(pos.symbol)} @ $${fP(pos.entryPrice)}</span>
               <span class="pt-pos-now" style="font-size:.65rem;color:#00d4ff;font-weight:700;">NOW: $${fP(curPrice)}</span>
             </div>
-            <span class="pt-pnl ${isProfit ? 'pos' : 'neg'}">${fPnL(pnlUSD, pnlPct)}</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="pt-pnl ${isProfit ? 'pos' : 'neg'}">${fPnL(pnlUSD, pnlPct)}</span>
+              ${tpslHtml}
+            </div>
           </div>
           <button type="button" class="pt-btn-close" onclick="closeSimPosition('${escJs(pos.id)}')" title="Close this position at market price">✕ Close</button>
           <button type="button" class="pt-btn-share" onclick="openPnLModalById('${escJs(pos.id)}')" title="Share PnL card">📸</button>
@@ -6611,6 +6866,36 @@ function renderSimOverlay(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
     ctx.fillStyle = (lm || document.documentElement.getAttribute('data-theme') === 'light') ? '#0a1020' : '#fff';
     ctx.textAlign = 'center';
     ctx.fillText(tag, bx + bw/2, y + 3.5);
+
+    // Optional Auto Take-Profit & Stop-Loss horizontal lines
+    const drawLimitLine = (lvlPrice, label, lineCol) => {
+      if(!lvlPrice || lvlPrice <= 0) return;
+      const ly = toY(lvlPrice);
+      if(ly < 4 || ly > pH - 18) return;
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(PAD_L, ly);
+      ctx.lineTo(W - PAD_R, ly);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const lt = `${label} $${fP(lvlPrice)}`;
+      ctx.font = 'bold 8.5px Share Tech Mono';
+      const ltw = ctx.measureText(lt).width + 10;
+      const lbx = PAD_L + 6;
+      ctx.fillStyle = (lm || document.documentElement.getAttribute('data-theme') === 'light') ? 'rgba(255,255,255,.92)' : 'rgba(6,10,20,.88)';
+      ctx.fillRect(lbx, ly - 8, ltw, 15);
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(lbx, ly - 8, ltw, 15);
+      ctx.fillStyle = lineCol;
+      ctx.textAlign = 'left';
+      ctx.fillText(lt, lbx + 5, ly + 2.5);
+    };
+    const isLt = (lm || document.documentElement.getAttribute('data-theme') === 'light');
+    drawLimitLine(pos.tpPrice, '🎯 TP', isLt ? '#059669' : '#00ff88');
+    drawLimitLine(pos.slPrice, '🛑 SL', isLt ? '#e11d48' : '#ff3366');
     ctx.restore();
   });
 }
@@ -7114,8 +7399,23 @@ const LS_KEY = 'tt_v1';
 
 function saveState(){
   try{
+    if(ST.coin && ST.coin.id){
+      if(!DRW.byCoin || typeof DRW.byCoin !== 'object') DRW.byCoin = {};
+      DRW.byCoin[ST.coin.id] = DRW.drawings;
+    }
+    if(ST.watchlists && ST.activeWlName){
+      ST.watchlists[ST.activeWlName] = ST.wl.map(c=>({id:c.id,name:c.name,symbol:c.symbol,image:c.image||''}));
+    }
+    const cleanWls = {};
+    if(ST.watchlists && typeof ST.watchlists === 'object'){
+      Object.entries(ST.watchlists).forEach(([k, arr]) => {
+        if(Array.isArray(arr)) cleanWls[k] = arr.map(c=>({id:c.id,name:c.name,symbol:c.symbol,image:c.image||''}));
+      });
+    }
     const data = {
       wl:   ST.wl.map(c=>({id:c.id,name:c.name,symbol:c.symbol,image:c.image||''})),
+      watchlists: Object.keys(cleanWls).length ? cleanWls : undefined,
+      activeWlName: ST.activeWlName || 'Main',
       coin: {id:ST.coin.id,name:ST.coin.name,symbol:ST.coin.symbol,image:ST.coin.image||''},
       tf:   ST.tf,
       ct:   ST.ct,
@@ -7124,6 +7424,7 @@ function saveState(){
       theme: document.documentElement.getAttribute('data-theme')||'dark',
       alerts: ALERTS,
       drawings: DRW.drawings,
+      drawingsByCoin: DRW.byCoin,
       drawColor: DRW.color,
     };
     localStorage.setItem(LS_KEY, JSON.stringify(data));
@@ -7136,9 +7437,23 @@ function loadState(){
     if(!raw) return false;
     const data = JSON.parse(raw);
 
-    // Restore watchlist
-    if(data.wl && data.wl.length){
+    // Restore multi-watchlists + active watchlist
+    if(data.watchlists && typeof data.watchlists === 'object' && Object.keys(data.watchlists).length){
+      ST.watchlists = {};
+      Object.entries(data.watchlists).forEach(([k, arr]) => {
+        if(Array.isArray(arr) && arr.length){
+          ST.watchlists[k] = arr.map(c=>({...c, price:0, change:0, mcap:0, vol:0}));
+        }
+      });
+      const actName = (data.activeWlName && ST.watchlists[data.activeWlName]) ? data.activeWlName : Object.keys(ST.watchlists)[0];
+      if(actName){
+        ST.activeWlName = actName;
+        ST.wl = ST.watchlists[actName];
+      }
+    } else if(data.wl && data.wl.length){
       ST.wl = data.wl.map(c=>({...c, price:0, change:0, mcap:0, vol:0}));
+      ST.activeWlName = 'Main';
+      ST.watchlists = { Main: ST.wl };
     }
     // Restore active coin
     if(data.coin && data.coin.id){
@@ -7151,8 +7466,15 @@ function loadState(){
     if(data.inds) data.inds.forEach(i=>ST.inds.add(i));
     // Restore pattern markers toggle
     if(data.showPatterns !== undefined) ST.showPatterns = !!data.showPatterns;
-    // Restore drawings
-    if(data.drawings) DRW.drawings = data.drawings;
+    // Restore per-coin drawings (with clean migration from legacy single array)
+    if(data.drawingsByCoin && typeof data.drawingsByCoin === 'object'){
+      DRW.byCoin = data.drawingsByCoin;
+    } else if(Array.isArray(data.drawings) && data.drawings.length){
+      DRW.byCoin = { [ST.coin.id || 'bitcoin']: data.drawings };
+    } else {
+      DRW.byCoin = {};
+    }
+    syncDrawingsForCoin(ST.coin.id || 'bitcoin');
     if(data.drawColor) DRW.color = data.drawColor;
     // Restore alerts
     if(data.alerts) ALERTS = data.alerts;
@@ -7173,8 +7495,11 @@ function clearSavedState(){
   localStorage.removeItem('tt_paper_active');
   localStorage.removeItem('tt_paper_active_mobile');
   localStorage.removeItem('tt_checklist_v1');
+  localStorage.removeItem('tt_holdings_v1');
+  localStorage.removeItem('tt_daily_v1');
   document.querySelectorAll('#sec-checklist .ls-cl-item.done').forEach(el => el.classList.remove('done'));
   if(typeof updateChecklistBadge === 'function') updateChecklistBadge();
+  DRW.byCoin = {};
   DRW.drawings = [];
   DRW.pending = null;
   ALERTS = [];
@@ -7189,8 +7514,9 @@ function clearSavedState(){
   updateDrawCount();
   renderAlerts();
   if(typeof updateSimUI === 'function') updateSimUI();
+  if(typeof window.renderPortfolioWorkspace === 'function') window.renderPortfolioWorkspace();
   renderChart();
-  showToast('🗑 Settings Cleared','Your saved watchlist, alerts, paper trades, and drawings have been cleared.','info');
+  showToast('🗑 Settings Cleared','Your saved watchlist, holdings, alerts, paper trades, and drawings have been cleared.','info');
 }
 
 /* ══════════════════ PRICE ALERTS ══════════════════════════ */
@@ -7418,14 +7744,18 @@ function openSettings(){
   // Populate live values
   const saved = localStorage.getItem(LS_KEY) || '';
   const savedPt = localStorage.getItem('tt_paper_wallet') || '';
-  const savedKB = ((saved.length + savedPt.length) / 1024).toFixed(1);
+  const savedHold = localStorage.getItem('tt_holdings_v1') || '';
+  const savedDaily = localStorage.getItem('tt_daily_v1') || '';
+  const savedKB = ((saved.length + savedPt.length + savedHold.length + savedDaily.length) / 1024).toFixed(1);
   const el = (id,val)=>{ const e=document.getElementById(id); if(e) e.textContent=val; };
-  el('smWlCount', ST.wl.length + ' tokens');
+  const wlCount = (ST.watchlists && typeof ST.watchlists === 'object') ? Object.keys(ST.watchlists).length : 1;
+  el('smWlCount', `${ST.wl.length} tokens${wlCount > 1 ? ` (${wlCount} lists)` : ''}`);
   const ptPositions = (window.SIM && Array.isArray(window.SIM.positions)) ? window.SIM.positions.length : 0;
   const ptBal = (window.SIM && typeof window.SIM.balance === 'number') ? window.SIM.balance : 10000;
   el('smPtCount', `${ptPositions} active · $${fP(ptBal)}`);
   el('smAlCount', ALERTS.length + ' alerts');
-  el('smDrwCount', (DRW.drawings||[]).length + ' drawings');
+  const totalDrw = DRW.byCoin ? Object.values(DRW.byCoin).reduce((s, arr) => s + (Array.isArray(arr) ? arr.length : 0), 0) : (DRW.drawings || []).length;
+  el('smDrwCount', `${totalDrw} total (${(DRW.drawings||[]).length} on ${ST.coin?.symbol||'coin'})`);
   el('smStorageKB', savedKB + ' KB');
   // Theme toggle state
   const tog = document.getElementById('smThemeToggle');
@@ -7460,7 +7790,11 @@ function smExportData(){
   try { baseData = JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch(e){}
   let ptData = {};
   try { ptData = JSON.parse(localStorage.getItem('tt_paper_wallet') || '{}'); } catch(e){}
-  const payload = JSON.stringify({ ...baseData, paperTrading: ptData, exportedAt: new Date().toISOString() }, null, 2);
+  let holdingsData = [];
+  try { holdingsData = JSON.parse(localStorage.getItem('tt_holdings_v1') || '[]'); } catch(e){}
+  let dailyData = {};
+  try { dailyData = JSON.parse(localStorage.getItem('tt_daily_v1') || '{}'); } catch(e){}
+  const payload = JSON.stringify({ ...baseData, paperTrading: ptData, holdings: holdingsData, dailyChallenge: dailyData, exportedAt: new Date().toISOString() }, null, 2);
   const blob = new Blob([payload], {type:'application/json'});
   const blobUrl = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -7468,12 +7802,12 @@ function smExportData(){
   a.download = 'token-tokens-data.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
-  showToast('💾 Exported','Your data has been downloaded as JSON.','success');
+  showToast('💾 Exported','Your data (watchlists, holdings, paper trades, drawings & alerts) has been downloaded as JSON.','success');
 }
 function smClearDrawings(){
-  DRW.drawings=[]; DRW.pending=null; updateDrawCount(); renderChart(); saveState();
+  DRW.byCoin={}; DRW.drawings=[]; DRW.pending=null; updateDrawCount(); renderChart(); saveState();
   openSettings();
-  showToast('✏️ Cleared','All drawings removed.','info');
+  showToast('✏️ Cleared','All drawings across all coins removed.','info');
 }
 function smClearAlerts(){
   ALERTS=[]; renderAlerts(); saveState();
@@ -7901,7 +8235,9 @@ async function setTF(btn,tf){
   document.querySelectorAll('.tf').forEach(b=>b.classList.remove('on'));
   if(btn && btn.classList) btn.classList.add('on');
   ST.tf=tf;
+  if(typeof window.syncUrlParams === 'function') window.syncUrlParams();
   await loadChart(ST.coin.id,tf);
+  if(typeof window.onCoinChangedCompare === 'function') window.onCoinChangedCompare();
   saveState();
 }
 function setCT(t){ST.ct=t;document.getElementById('candleBtn').classList.toggle('on',t==='candle');document.getElementById('lineBtn').classList.toggle('on',t==='line');renderChart();saveState();}
@@ -7969,6 +8305,16 @@ async function runTimeMachine() {
   loadEl.classList.add('show');
   resEl.classList.remove('show');
   resEl.innerHTML = '';
+
+  const tmMode = document.getElementById('tmMode')?.value || 'lump';
+  const tmAmtRaw = parseFloat(document.getElementById('tmAmt')?.value || '1000');
+  const investAmt = (isFinite(tmAmtRaw) && tmAmtRaw > 0) ? tmAmtRaw : 1000;
+
+  // ── Weekly DCA Simulation Mode ────────────────────────────────────────────
+  if (tmMode === 'dca' && typeof window.runTimeMachineDCA === 'function') {
+    const handled = await window.runTimeMachineDCA(targetTs, displayDate, investAmt);
+    if (handled) { loadEl.classList.remove('show'); return; }
+  }
 
   // ── Strategy 1: Check already-loaded candles if within range ───────────────
   if (ST.candles && ST.candles.length) {
@@ -8051,14 +8397,29 @@ async function runTimeMachine() {
 function showTMSuccess(price,dateStr,mcap,vol,source){
   const resEl=document.getElementById('tmResult');
   const currentPrice=ST.coin.price;
+  const tmAmtRaw = parseFloat(document.getElementById('tmAmt')?.value || '1000');
+  const investAmt = (isFinite(tmAmtRaw) && tmAmtRaw > 0) ? tmAmtRaw : 1000;
   const pctChange=currentPrice&&price?((currentPrice-price)/price*100):null;
   const pctStr=pctChange!=null?(pctChange>=0?'+':'')+pctChange.toFixed(2)+'%':null;
   const pctClass=pctChange!=null?(pctChange>=0?'pos':'neg'):'';
   const emoji=pctChange!=null?(pctChange>=0?'▲':'▼'):'';
-  const whatIfVal = currentPrice && price > 0 ? (1000 * (currentPrice / price)) : null;
+  const whatIfVal = currentPrice && price > 0 ? (investAmt * (currentPrice / price)) : null;
   const multVal = currentPrice && price > 0 ? (currentPrice / price) : null;
+  window._lastTMResult = {
+    mode: 'lump',
+    symbol: ST.coin.symbol,
+    name: ST.coin.name,
+    dateStr,
+    entryPrice: price,
+    exitPrice: currentPrice || price,
+    invested: investAmt,
+    currentVal: whatIfVal || investAmt,
+    pnlPct: pctChange || 0,
+    pnlUSD: (whatIfVal != null ? whatIfVal - investAmt : 0),
+    source
+  };
   const whatIfHtml = whatIfVal != null
-    ? `<span class="tm-r-whatif">💵 $1,000 then → <strong class="${pctClass}">$${fP(whatIfVal)}</strong> today <span style="opacity:.8;">(${multVal >= 10 ? multVal.toFixed(1) : multVal.toFixed(2)}×)</span></span>`
+    ? `<span class="tm-r-whatif">💵 $${fP(investAmt)} then → <strong class="${pctClass}">$${fP(whatIfVal)}</strong> today <span style="opacity:.8;">(${multVal >= 10 ? multVal.toFixed(1) : multVal.toFixed(2)}×)</span></span>`
     : '';
   resEl.innerHTML=`
     <span class="tm-r-coin">${escHtml(ST.coin.name)} <span style="color:var(--text3);font-size:.7rem;">${escHtml(ST.coin.symbol)}</span></span>
@@ -8068,7 +8429,8 @@ function showTMSuccess(price,dateStr,mcap,vol,source){
     ${whatIfHtml}
     ${mcap?`<span class="tm-r-note">MCap $${fL(mcap)}</span>`:''}
     ${vol?`<span class="tm-r-note">Vol $${fL(vol)}</span>`:''}
-    <span class="tm-r-note" style="color:var(--text3);font-size:.63rem;">via ${escHtml(source)}</span>`;
+    <span class="tm-r-note" style="color:var(--text3);font-size:.63rem;">via ${escHtml(source)}</span>
+    <button type="button" class="tm-share-btn" onclick="shareTimeMachineCard()">📸 Flex Card</button>`;
   resEl.classList.add('show');
 }
 
@@ -8218,26 +8580,44 @@ function showMobileChartView(){
 window.showMobileChartView = showMobileChartView;
 
 function showTab(n){
-  document.getElementById('chartTab').style.display = n==='chart'?'flex':'none';
-  document.getElementById('learnSec').style.display = n==='learn'?'flex':'none';
+  const chartEl = document.getElementById('chartTab');
+  const learnEl = document.getElementById('learnSec');
+  const mktEl   = document.getElementById('marketsSec');
+  const pfEl    = document.getElementById('portfolioSec');
+  if(chartEl) chartEl.style.display = n==='chart' ? 'flex' : 'none';
+  if(learnEl) learnEl.style.display = n==='learn' ? 'flex' : 'none';
+  if(mktEl)   mktEl.style.display   = n==='markets' ? 'block' : 'none';
+  if(pfEl)    pfEl.style.display    = n==='portfolio' ? 'block' : 'none';
 
   const layout = document.querySelector('.layout');
   const isMobMarket = window.innerWidth <= 768 && layout?.classList.contains('mobile-view-market');
-  // Sync nav buttons accurately on both Desktop and Mobile
+  // Sync nav buttons accurately on Desktop, Tablet, and Mobile
   document.querySelectorAll('.hdr-nav .nb').forEach(b=>{
     if(b.id === 'navMarketBtn'){
       b.classList.toggle('on', n === 'chart' && isMobMarket);
+      return;
+    }
+    if(b.id === 'navExploreBtn'){
+      b.classList.toggle('on', n === 'markets');
       return;
     }
     if(b.id === 'navChartBtn'){
       b.classList.toggle('on', n === 'chart' && !isMobMarket);
       return;
     }
+    if(b.id === 'navPortfolioBtn'){
+      b.classList.toggle('on', n === 'portfolio');
+      return;
+    }
     if(b.id === 'navTradeBtn') return;
-    const txt=b.textContent||'';
-    b.classList.toggle('on', (n==='learn' && txt.includes('Learn')));
+    if(b.id === 'navLearnBtn' || (b.textContent||'').includes('Learn')){
+      b.classList.toggle('on', n === 'learn');
+    }
   });
   if(n==='chart') setTimeout(renderChart,50);
+  if(n==='markets' && typeof window.loadMarketsWorkspace === 'function') window.loadMarketsWorkspace();
+  if(typeof window.onMarketsVisibilityChange === 'function') window.onMarketsVisibilityChange(n === 'markets');
+  if(n==='portfolio' && typeof window.renderPortfolioWorkspace === 'function') window.renderPortfolioWorkspace();
 }
 function ck(li){li.classList.toggle('done');li.querySelector('.ck').textContent=li.classList.contains('done')?'✓':'';}
 let lm=false;
@@ -8278,6 +8658,10 @@ function toggleTheme(skipSave = false){
     Object.keys(mc).forEach(tf => drawMiniChart(tf, mc[tf]));
   }
   renderChart();
+  if(typeof window.renderPortfolioWorkspace === 'function'){
+    const pfSec = document.getElementById('portfolioSec');
+    if(pfSec && pfSec.style.display !== 'none') window.renderPortfolioWorkspace();
+  }
   if(!skipSave) saveState();
 }
 
@@ -8404,6 +8788,11 @@ async function initApp(){
 
   // ── Fear & Greed ────────────────────────────────────────
   loadFearGreed();
+
+  // ── Initialize v10.0 Pro Workspaces, Multi-Watchlist, Deep Links & Daily Challenge ──
+  if(typeof window.initV10Features === 'function'){
+    try { await window.initV10Features(); } catch(e) { console.warn('initV10Features notice:', e); }
+  }
 
   if(hadSaved){
     showToast('👋 Welcome back!',
@@ -8873,12 +9262,25 @@ window.closeTradeHistoryModal = closeTradeHistoryModal;
 window.ck = ck;
 window.lsCk = lsCk;
 
-// Global keyboard shortcuts (1-7 Timeframe, C/L Chart Type, P Patterns, 0 Fit Chart, T Theme, Esc Close)
+// Global keyboard shortcuts (/ or Cmd+K Jump, 1-7 Timeframe, C/L Chart Type, P Patterns, 0 Fit Chart, T Theme, Esc Close)
 document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if (typeof window.openCommandPalette === 'function') window.openCommandPalette();
+    return;
+  }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const tag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) {
-    if (e.key === 'Escape') document.activeElement.blur();
+    if (e.key === 'Escape') {
+      document.activeElement.blur();
+      if (typeof window.closeCommandPalette === 'function') window.closeCommandPalette();
+    }
+    return;
+  }
+  if (e.key === '/') {
+    e.preventDefault();
+    if (typeof window.openCommandPalette === 'function') window.openCommandPalette();
     return;
   }
   const k = e.key.toLowerCase();
@@ -8889,6 +9291,12 @@ document.addEventListener('keydown', (e) => {
     closeTradeHistoryModal?.();
     if (typeof closeTimeTravelGame === 'function') closeTimeTravelGame();
     if (typeof closePatternGuideModal === 'function') closePatternGuideModal();
+    if (typeof window.closeCommandPalette === 'function') window.closeCommandPalette();
+    if (typeof window.closeMcapWhatIfModal === 'function') window.closeMcapWhatIfModal();
+    if (typeof window.closeChartSnapshotModal === 'function') window.closeChartSnapshotModal();
+    if (typeof window.closeShareMenu === 'function') window.closeShareMenu();
+    if (typeof window.closeComparePopover === 'function') window.closeComparePopover();
+    if (typeof window.closePfTokenDropdown === 'function') window.closePfTokenDropdown();
     if (typeof cancelNoteInput === 'function') cancelNoteInput();
     if (typeof DRW === 'object' && DRW.tool && typeof setDrawTool === 'function') {
       setDrawTool(null);
@@ -8905,6 +9313,8 @@ document.addEventListener('keydown', (e) => {
   if (k === 'c') { const b = document.getElementById('candleBtn'); if (b) setCT('candle', b); return; }
   if (k === 'l') { const b = document.getElementById('lineBtn'); if (b) setCT('line', b); return; }
   if (k === 'p') { togglePatternScanner?.(); return; }
+  if (k === 'w') { if (typeof window.toggleLeftSidebar === 'function') window.toggleLeftSidebar(); return; }
+  if (k === 'z') { if (typeof window.toggleFocusMode === 'function') window.toggleFocusMode(); return; }
   if (k === '0') { resetChartZoom?.(); return; }
   if (k === 't') { toggleTheme?.(); return; }
 });
