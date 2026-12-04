@@ -4,17 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
-  },
-  "devDependencies": {
-    "vite": "^8.0.12"
-  },
-  "dependencies": {
-    "canvas": "^3.2.3",
-    "firebase": "^12.14.0",
-    "jsdom": "^29.1.1",
-    "puppeteer": "^24.43.1"
+    "build": "node scripts/build.mjs",
+    "dev": "python3 -m http.server 4173",
+    "serve": "python3 -m http.server 4174 --directory dist"
   }
 }

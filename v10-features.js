@@ -49,7 +49,7 @@
     return v.toFixed(0);
   }
   function coinColor(sym) {
-    return typeof rc === 'function' ? rc(sym || 'BTC') : '#00d4ff';
+    return typeof rc === 'function' ? rc(sym || 'BTC') : '#7DB0FF';
   }
   function notify(title, msg, type = 'info', dur = 3200) {
     if (typeof showToast === 'function') showToast(title, msg, type, dur);
@@ -793,7 +793,7 @@
     for (let i = start; i <= end; i++) {
       html += `<button type="button" class="v10-btn sm${i === MKT.page ? ' accent' : ''}" onclick="mktGoPage(${i})">${i}</button>`;
     }
-    html += `<span style="font-family:'Share Tech Mono',monospace;font-size:.68rem;color:var(--text3);padding:0 6px;">Page ${MKT.page} / ${totalPages}</span>`;
+    html += `<span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.68rem;color:var(--text3);padding:0 6px;">Page ${MKT.page} / ${totalPages}</span>`;
     html += `<button type="button" class="v10-btn sm" ${MKT.page >= totalPages ? 'disabled' : ''} onclick="mktGoPage(${MKT.page + 1})">Next ›</button>`;
     pg.innerHTML = html;
   }
@@ -1381,7 +1381,7 @@
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
     ctx.clearRect(0, 0, W, H);
 
-    const palette = ['#00d4ff', '#00ff88', '#9664ff', '#ffc800', '#ff6b35', '#ec4899', '#38bdf8', '#22c55e'];
+    const palette = ['#7DB0FF', '#3FB950', '#9664ff', '#ffc800', '#ff6b35', '#ec4899', '#38bdf8', '#22c55e'];
     if (!items.length || totalVal <= 0) {
       ctx.beginPath();
       ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
@@ -1389,7 +1389,7 @@
       ctx.fillStyle = isLight ? '#e2e8f0' : 'rgba(26,45,74,0.55)';
       ctx.fill();
       ctx.fillStyle = isLight ? '#475569' : '#7a9cc0';
-      ctx.font = '700 12px "Share Tech Mono", monospace';
+      ctx.font = '700 12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
       ctx.textAlign = 'center';
       ctx.fillText('NO ASSETS', cx, cy + 4);
       if (legend) legend.innerHTML = '<div style="text-align:center;font-size:.74rem;color:var(--text3);padding:4px 0;">Add holdings on the right to see your allocation mix</div>';
@@ -1416,11 +1416,11 @@
     });
 
     ctx.fillStyle = isLight ? '#0f1b2d' : '#e0eeff';
-    ctx.font = '700 16px "Orbitron", sans-serif';
+    ctx.font = '700 16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('$' + fmtLarge(totalVal), cx, cy + 2);
     ctx.fillStyle = isLight ? '#64748b' : '#7a9cc0';
-    ctx.font = '600 10px "Share Tech Mono", monospace';
+    ctx.font = '600 10px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
     ctx.fillText(`${items.length} ASSET${items.length !== 1 ? 'S' : ''}`, cx, cy + 19);
 
     if (legend) {
@@ -1430,7 +1430,7 @@
         return `<div class="pf-leg-row">
           <div class="pf-leg-top">
             <span><span class="pf-leg-dot" style="background:${col};"></span><b>${safeEsc(s.symbol)}</b></span>
-            <span style="font-family:'Share Tech Mono',monospace;color:var(--text2);">${pct.toFixed(1)}% · $${fmtPrice(s.val)}</span>
+            <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text2);">${pct.toFixed(1)}% · $${fmtPrice(s.val)}</span>
           </div>
           <div class="pf-leg-bar"><div class="pf-leg-bar-fill" style="width:${Math.max(2, pct).toFixed(1)}%;background:${col};"></div></div>
         </div>`;
@@ -1575,14 +1575,14 @@
 
     // Y labels
     ctx.fillStyle = isLight ? '#475569' : '#7a9cc0';
-    ctx.font = '600 11px "Share Tech Mono", monospace';
+    ctx.font = '600 11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
     ctx.textAlign = 'right';
     ctx.fillText('$' + fmtLarge(maxV), padL - 8, padT + 6);
     ctx.fillText('$10.0K', padL - 8, baseY + 4);
     ctx.fillText('$' + fmtLarge(minV), padL - 8, H - padB + 4);
 
     const isUp = currentEquity >= 10000;
-    const strokeCol = isUp ? (isLight ? '#059669' : '#00ff88') : (isLight ? '#e11d48' : '#ff3366');
+    const strokeCol = isUp ? (isLight ? '#059669' : '#3FB950') : (isLight ? '#e11d48' : '#F05252');
 
     ctx.beginPath();
     pts.forEach((v, i) => {
@@ -1599,7 +1599,7 @@
     ctx.lineTo(toX(0), H - padB);
     ctx.closePath();
     const grad = ctx.createLinearGradient(0, padT, 0, H - padB);
-    grad.addColorStop(0, isUp ? 'rgba(0,255,136,0.22)' : 'rgba(255,51,102,0.22)');
+    grad.addColorStop(0, isUp ? 'rgba(63,185,80,0.22)' : 'rgba(240,82,82,0.22)');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad;
     ctx.fill();
@@ -1797,7 +1797,7 @@
           badge.textContent = todayRec.win ? `✅ DAILY #${info.dayNumber} WON! +${todayRec.pnlPct.toFixed(1)}%` : `🛑 DAILY #${info.dayNumber}: ${todayRec.pnlPct.toFixed(1)}%`;
         }
         if (pnlEl) {
-          pnlEl.style.color = todayRec.win ? '#00ff88' : '#ff3366';
+          pnlEl.style.color = todayRec.win ? '#3FB950' : '#F05252';
           pnlEl.textContent = `${todayRec.pnlUSD >= 0 ? '+' : '-'}$${fmtPrice(Math.abs(todayRec.pnlUSD))} USD · Daily Streak: ${dState.streak}🔥`;
         }
         if (title) title.textContent = `🚀 UNMASKED ASSET: ${sc.realAsset} — ${sc.realDate}`;
@@ -1922,7 +1922,7 @@
     }
     resEl.innerHTML = hits.map(t => `<button type="button" class="compare-res-btn" onclick="setCompareCoin('${safeJs(t.id)}','${safeJs(t.name)}','${safeJs(t.symbol)}')">
       <span><b>${safeEsc(t.symbol)}</b> · ${safeEsc(t.name)}</span>
-      <span style="font-family:'Share Tech Mono',monospace;font-size:.64rem;color:var(--text3);">${t.price ? '$' + fmtPrice(t.price) : ''}</span>
+      <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.64rem;color:var(--text3);">${t.price ? '$' + fmtPrice(t.price) : ''}</span>
     </button>`).join('');
   }
 
@@ -2123,7 +2123,7 @@
       updateCompareUI();
     }
     const label = `COMPARE · ${CMP.coin.symbol}: ${cmpPct >= 0 ? '+' : ''}${cmpPct.toFixed(1)}%  |  ${(ST.coin?.symbol || 'BTC').toUpperCase()}: ${mainPct >= 0 ? '+' : ''}${mainPct.toFixed(1)}%`;
-    ctx.font = '700 10px "Share Tech Mono", monospace';
+    ctx.font = '700 10px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
     const tw = ctx.measureText(label).width + 18;
     const bx = PAD_L + 8, by = PAD_T + 26;
     ctx.fillStyle = isLight ? 'rgba(255,255,255,0.9)' : 'rgba(13,22,40,0.88)';
@@ -2281,17 +2281,17 @@
     const isPos = !badgeStr.includes('-');
 
     ctx.fillStyle = isLight ? '#0f1b2d' : '#e0eeff';
-    ctx.font = '900 28px "Orbitron", sans-serif';
+    ctx.font = '900 28px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(`${name} (${sym}/USD)`, 32, 46);
 
-    ctx.fillStyle = isLight ? '#0284c7' : '#00d4ff';
-    ctx.font = '700 24px "Share Tech Mono", monospace';
+    ctx.fillStyle = isLight ? '#0284c7' : '#7DB0FF';
+    ctx.font = '700 24px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
     ctx.fillText(priceStr, 32, 78);
 
     if (badgeStr && badgeStr !== '—') {
-      ctx.fillStyle = isPos ? (isLight ? '#059669' : '#00ff88') : (isLight ? '#e11d48' : '#ff3366');
-      ctx.font = '700 18px "Share Tech Mono", monospace';
+      ctx.fillStyle = isPos ? (isLight ? '#059669' : '#3FB950') : (isLight ? '#e11d48' : '#F05252');
+      ctx.font = '700 18px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
       ctx.fillText(badgeStr, 260, 77);
     }
 
@@ -2301,11 +2301,11 @@
     if (CMP.coin) tags.push(`VS ${CMP.coin.symbol}`);
     if (ST.showPatterns && window._latestActivePattern?.name) tags.push(window._latestActivePattern.name);
     ctx.textAlign = 'right';
-    ctx.fillStyle = isLight ? '#0369a1' : '#00e5ff';
-    ctx.font = '900 18px "Orbitron", sans-serif';
+    ctx.fillStyle = isLight ? '#0369a1' : '#7DB0FF';
+    ctx.font = '900 18px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
     ctx.fillText('TOKEN-TOKENS', W - 32, 40);
     ctx.fillStyle = isLight ? '#475569' : '#7a9cc0';
-    ctx.font = '600 13px "Share Tech Mono", monospace';
+    ctx.font = '600 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
     ctx.fillText(tags.join('  ·  '), W - 32, 66);
     ctx.fillText(new Date().toUTCString().replace('GMT', 'UTC'), W - 32, 84);
 
@@ -2330,7 +2330,7 @@
 
     // Footer Watermark
     ctx.fillStyle = isLight ? '#0f1b2d' : '#7a9cc0';
-    ctx.font = '700 14px "Share Tech Mono", monospace';
+    ctx.font = '700 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
     ctx.textAlign = 'left';
     ctx.fillText('🌐 https://token-tokens.org  ·  Real-Time Crypto Intelligence by HattyHats', 32, H - 24);
     ctx.textAlign = 'right';
@@ -2435,7 +2435,7 @@
     const b = resolveTokenMeta(qB);
 
     if (!a || !b) {
-      card.innerHTML = '<div style="color:var(--text3);font-family:\'Share Tech Mono\',monospace;font-size:.76rem;">Pick two tokens above (e.g. SOL and BTC) to compare market caps.</div>';
+      card.innerHTML = '<div style="color:var(--text3);font-family:var(--font-mono);font-size:.76rem;">Pick two tokens above (e.g. SOL and BTC) to compare market caps.</div>';
       _lastMcapCalc = null;
       return;
     }
@@ -2445,7 +2445,7 @@
     const mB = b.mcap || (typeof getCoinMcap === 'function' ? getCoinMcap(b) : 0);
 
     if (!pA || !mA || !mB) {
-      card.innerHTML = `<div style="color:var(--text2);font-family:'Share Tech Mono',monospace;font-size:.76rem;">
+      card.innerHTML = `<div style="color:var(--text2);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.76rem;">
         Market cap data still loading for <b>${safeEsc(a.symbol)}</b> or <b>${safeEsc(b.symbol)}</b> — pick a major token or wait a second for live tickers!
       </div>`;
       _lastMcapCalc = null;
@@ -2472,7 +2472,7 @@
         <span class="mcap-big-price">$${fmtPrice(targetP)}</span>
         <span class="mcap-mult-badge${isUp ? '' : ' down'}">${multStr} (${pctDiff >= 0 ? '+' : ''}${pctDiff.toFixed(0)}%)</span>
       </div>
-      <div style="font-family:'Share Tech Mono',monospace;font-size:.74rem;color:var(--text2);">
+      <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.74rem;color:var(--text2);">
         Current ${safeEsc(a.symbol)}: <b>$${fmtPrice(pA)}</b> &nbsp;·&nbsp; $1,000 today → <b style="color:${isUp ? 'var(--green)' : 'var(--red)'};">$${fmtPrice(val1k)}</b>
       </div>
       <div class="mcap-bar-row">
@@ -2748,7 +2748,7 @@
     const list = document.getElementById('cmdList');
     if (!list) return;
     if (!_cmdItems.length) {
-      list.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text3);font-family:\'Share Tech Mono\',monospace;font-size:.76rem;">No matching coin or command.</div>';
+      list.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text3);font-family:var(--font-mono);font-size:.76rem;">No matching coin or command.</div>';
       return;
     }
     let lastGroup = '';

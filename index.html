@@ -7,7 +7,7 @@
 <meta name="description" content="Track 18,000+ live crypto prices, interactive candlestick charts, chart pattern detection, technical indicators, price alerts, and paper trading.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="author" content="HattyHats">
-<meta name="theme-color" content="#060a14">
+<meta name="theme-color" content="#0B0D11">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Token-Tokens">
@@ -123,10 +123,9 @@
 <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=10.2">
-  <script defer src="./main.js?v=10.2"></script>
-  <script defer src="./v10-features.js?v=10.2"></script>
+  <link rel="stylesheet" href="./style.css?v=10.15">
+  <script defer src="./main.js?v=10.15"></script>
+  <script defer src="./v10-features.js?v=10.15"></script>
   <script>
     // Ensure iPhone / iOS Dynamic Island & status bar safe-area clearance on cold start & full-screen viewports
     (function() {
@@ -207,15 +206,15 @@
     <span class="hdr-logo-text">Token-Tokens</span>
   </div>
   <nav class="hdr-nav">
-    <button class="nb" id="navMarketBtn" onclick="showMobileMarketView()" title="View All Token Prices">◈ Market</button>
-    <button class="nb" id="navExploreBtn" onclick="showTab('markets')" title="Full-Screen Markets Explorer">🌐 Markets</button>
-    <button class="nb on" id="navChartBtn" onclick="showMobileChartView(); showTab('chart');">📊 Chart</button>
-    <button class="nb" id="navPortfolioBtn" onclick="showTab('portfolio')" title="Private Portfolio Tracker &amp; Paper Trading Dashboard">💼 <span class="nav-lbl-long">Portfolio</span><span class="nav-lbl-short">Portf.</span></button>
-    <button class="nb" id="navGameBtn" onclick="openTimeTravelGame('daily')" title="Play Daily Mystery Chart &amp; Time Travel Challenge">🎮 <span class="nav-lbl-long">Daily</span><span class="nav-lbl-short">Daily</span></button>
-    <button class="nb" id="navLearnBtn" onclick="showTab('learn')">📚 Learn</button>
+    <button class="nb" id="navMarketBtn" onclick="showMobileMarketView()" title="View All Token Prices"><span class="nav-emoji">◈</span> Market</button>
+    <button class="nb" id="navExploreBtn" onclick="showTab('markets')" title="Full-Screen Markets Explorer"><span class="nav-emoji">🌐</span> Markets</button>
+    <button class="nb on" id="navChartBtn" onclick="showMobileChartView(); showTab('chart');"><span class="nav-emoji">📊</span> Chart</button>
+    <button class="nb" id="navPortfolioBtn" onclick="showTab('portfolio')" title="Private Portfolio Tracker &amp; Paper Trading Dashboard"><span class="nav-emoji">💼</span> <span class="nav-lbl-long">Portfolio</span><span class="nav-lbl-short">Portf.</span></button>
+    <button class="nb" id="navGameBtn" onclick="openTimeTravelGame('daily')" title="Play Daily Mystery Chart &amp; Time Travel Challenge"><span class="nav-emoji">🎮</span> <span class="nav-lbl-long">Daily</span><span class="nav-lbl-short">Daily</span></button>
+    <button class="nb" id="navLearnBtn" onclick="showTab('learn')"><span class="nav-emoji">📚</span> Learn</button>
     <div class="hatty-drop-wrap" id="hattyDropWrap">
-      <button class="nb hatty-drop-btn" onclick="toggleHattyDrop(event)">
-        🔗 HattyHats <span class="hatty-chevron" id="hattyChevron">▾</span>
+      <button class="nb hatty-drop-btn" onclick="toggleHattyDrop(event)" aria-label="HattyHats links" aria-haspopup="true" aria-expanded="false" title="External links">
+        🔗 <span class="nav-lbl-long">HattyHats</span><span class="nav-lbl-short">Links</span> <span class="hatty-chevron" id="hattyChevron">▾</span>
       </button>
       <div class="hatty-drop" id="hattyDrop">
         <div class="hatty-drop-hdr">HattyHats Links</div>
@@ -290,7 +289,7 @@
     </div>
     <div class="wl-tabs" id="wlTabs"></div>
     <div class="wl-hdr"><span id="wlHdrTitle">◈ My Watchlist</span> <div style="display:flex;gap:4px;align-items:center;"><button class="wl-ref" onclick="createWatchlistPrompt()" title="Create new watchlist folder">＋</button><button class="wl-ref" onclick="refreshWL()" title="Refresh prices">↻</button></div></div>
-    <div class="wl-list" id="wlList"><div style="padding:20px;text-align:center;color:var(--text3);font-family:'Share Tech Mono',monospace;font-size:.75rem;"><div class="spin" style="margin:0 auto 10px;"></div>Loading…</div></div>
+    <div class="wl-list" id="wlList"><div style="padding:20px;text-align:center;color:var(--text3);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.75rem;"><div class="spin" style="margin:0 auto 10px;"></div>Loading…</div></div>
 
     <div class="tr-sec" id="trendingPanel">
       <div class="wl-hdr" style="cursor:pointer;" onclick="toggleTrendingPanel()" title="Click to expand/collapse">
@@ -313,14 +312,14 @@
           <div class="fg-label" id="fgLabel">Loading…</div>
           <div class="fg-prev"  id="fgPrev"></div>
           <div class="fg-zones">
-            <span style="color:#ff3366">● Fear</span>
+            <span style="color:#F05252">● Fear</span>
             <span style="color:#ffc800">● Neutral</span>
-            <span style="color:#00ff88">● Greed</span>
+            <span style="color:#3FB950">● Greed</span>
           </div>
         </div>
       </div>
       <div id="fgInsight" class="fg-insight"></div>
-      <div style="font-size:.55rem;color:var(--text3);margin-top:4px;font-family:'Share Tech Mono',monospace;text-align:center;">alternative.me · updates daily</div>
+      <div style="font-size:.55rem;color:var(--text3);margin-top:4px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:center;">alternative.me · updates daily</div>
     </div>
   </aside>
 
@@ -450,7 +449,7 @@
     </div>
 
     <!-- MINI TIMEFRAME CHARTS -->
-    <div class="mini-charts" id="miniCharts">
+    <div class="mini-charts collapsed" id="miniCharts">
       <div class="mc-item active" id="mc1d" onclick="setTFFromMini(this,'1')" title="1 Day">
         <div class="mc-lbl"><span>1D</span><span id="mc1dPct">—</span></div>
         <canvas class="mc-canvas" id="mc1dCanvas"></canvas>
@@ -552,9 +551,9 @@
         <!-- COLOR SWATCHES -->
         <div class="rp-section-title">COLOR</div>
         <div class="rp-colors">
-          <div class="rp-color on" id="dcAqua"   onclick="setDrawColor('#00d4ff','dcAqua')"   style="background:#00d4ff;" title="Cyan"></div>
-          <div class="rp-color"    id="dcGreen"  onclick="setDrawColor('#00ff88','dcGreen')"  style="background:#00ff88;" title="Green"></div>
-          <div class="rp-color"    id="dcRed"    onclick="setDrawColor('#ff3366','dcRed')"    style="background:#ff3366;" title="Red"></div>
+          <div class="rp-color on" id="dcAqua"   onclick="setDrawColor('#7DB0FF','dcAqua')"   style="background:#7DB0FF;" title="Cyan"></div>
+          <div class="rp-color"    id="dcGreen"  onclick="setDrawColor('#3FB950','dcGreen')"  style="background:#3FB950;" title="Green"></div>
+          <div class="rp-color"    id="dcRed"    onclick="setDrawColor('#F05252','dcRed')"    style="background:#F05252;" title="Red"></div>
           <div class="rp-color"    id="dcYellow" onclick="setDrawColor('#ffc800','dcYellow')" style="background:#ffc800;" title="Yellow"></div>
           <div class="rp-color"    id="dcPurple" onclick="setDrawColor('#9664ff','dcPurple')" style="background:#9664ff;" title="Purple"></div>
         </div>
@@ -567,7 +566,7 @@
         <button class="rp-dtool danger" id="dtClear" onclick="clearDrawings()" title="Clear All">
           <span class="rp-ind-icon">🗑</span><span class="rp-label">Clear All</span>
         </button>
-        <span class="draw-count" id="drawCount" style="font-size:.58rem;color:var(--text3);font-family:'Share Tech Mono',monospace;text-align:center;width:100%;padding-top:2px;"></span>
+        <span class="draw-count" id="drawCount" style="font-size:.58rem;color:var(--text3);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:center;width:100%;padding-top:2px;"></span>
       </div>
     </div><!-- /chart-and-right -->
     <div class="measure-tip" id="measureTip"></div>
@@ -592,9 +591,9 @@
         <button class="dtool" onclick="setDrawTool('fib')">🌀 Fib</button>
         <button class="dtool" onclick="setDrawTool('note')">📝 Note</button>
         <span class="draw-divider"></span>
-        <div class="draw-color on" id="dcAqua2"   onclick="setDrawColor('#00d4ff','dcAqua')"   style="background:#00d4ff;" title="Cyan"></div>
-        <div class="draw-color"    id="dcGreen2"  onclick="setDrawColor('#00ff88','dcGreen')"  style="background:#00ff88;" title="Green"></div>
-        <div class="draw-color"    id="dcRed2"    onclick="setDrawColor('#ff3366','dcRed')"    style="background:#ff3366;" title="Red"></div>
+        <div class="draw-color on" id="dcAqua2"   onclick="setDrawColor('#7DB0FF','dcAqua')"   style="background:#7DB0FF;" title="Cyan"></div>
+        <div class="draw-color"    id="dcGreen2"  onclick="setDrawColor('#3FB950','dcGreen')"  style="background:#3FB950;" title="Green"></div>
+        <div class="draw-color"    id="dcRed2"    onclick="setDrawColor('#F05252','dcRed')"    style="background:#F05252;" title="Red"></div>
         <div class="draw-color"    id="dcYellow2" onclick="setDrawColor('#ffc800','dcYellow')" style="background:#ffc800;" title="Yellow"></div>
         <div class="draw-color"    id="dcPurple2" onclick="setDrawColor('#9664ff','dcPurple')" style="background:#9664ff;" title="Purple"></div>
         <button class="dtool" onclick="undoDraw()">↩ Undo</button>
@@ -977,25 +976,25 @@
     <div class="ls-candle-demo">
       <div class="ls-candle-pair">
         <svg width="52" height="120" viewBox="0 0 52 120">
-          <line x1="26" y1="6" x2="26" y2="24" stroke="#00ff88" stroke-width="2.5"/>
-          <rect x="12" y="24" width="28" height="62" fill="#00ff88" rx="2"/>
-          <line x1="26" y1="86" x2="26" y2="108" stroke="#00ff88" stroke-width="2.5"/>
-          <text x="38" y="12" fill="#00ff88" font-size="8.5" font-family="Share Tech Mono">High</text>
-          <text x="38" y="28" fill="#a0c0e0" font-size="8.5" font-family="Share Tech Mono">Open</text>
-          <text x="38" y="84" fill="#a0c0e0" font-size="8.5" font-family="Share Tech Mono">Close</text>
-          <text x="38" y="108" fill="#00ff88" font-size="8.5" font-family="Share Tech Mono">Low</text>
+          <line x1="26" y1="6" x2="26" y2="24" stroke="#3FB950" stroke-width="2.5"/>
+          <rect x="12" y="24" width="28" height="62" fill="#3FB950" rx="2"/>
+          <line x1="26" y1="86" x2="26" y2="108" stroke="#3FB950" stroke-width="2.5"/>
+          <text x="38" y="12" fill="#3FB950" font-size="8.5" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">High</text>
+          <text x="38" y="28" fill="#a0c0e0" font-size="8.5" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Open</text>
+          <text x="38" y="84" fill="#a0c0e0" font-size="8.5" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Close</text>
+          <text x="38" y="108" fill="#3FB950" font-size="8.5" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Low</text>
         </svg>
         <div class="ls-candle-label green-label">🟢 Bullish Candle<br><small>Price went UP — Close &gt; Open</small></div>
       </div>
       <div class="ls-candle-pair">
         <svg width="52" height="120" viewBox="0 0 52 120">
-          <line x1="26" y1="6" x2="26" y2="24" stroke="#ff3366" stroke-width="2.5"/>
-          <rect x="12" y="24" width="28" height="62" fill="#ff3366" rx="2"/>
-          <line x1="26" y1="86" x2="26" y2="108" stroke="#ff3366" stroke-width="2.5"/>
-          <text x="38" y="12" fill="#ff3366" font-size="8.5" font-family="Share Tech Mono">High</text>
-          <text x="38" y="28" fill="#a0c0e0" font-size="8.5" font-family="Share Tech Mono">Close</text>
-          <text x="38" y="84" fill="#a0c0e0" font-size="8.5" font-family="Share Tech Mono">Open</text>
-          <text x="38" y="108" fill="#ff3366" font-size="8.5" font-family="Share Tech Mono">Low</text>
+          <line x1="26" y1="6" x2="26" y2="24" stroke="#F05252" stroke-width="2.5"/>
+          <rect x="12" y="24" width="28" height="62" fill="#F05252" rx="2"/>
+          <line x1="26" y1="86" x2="26" y2="108" stroke="#F05252" stroke-width="2.5"/>
+          <text x="38" y="12" fill="#F05252" font-size="8.5" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">High</text>
+          <text x="38" y="28" fill="#a0c0e0" font-size="8.5" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Close</text>
+          <text x="38" y="84" fill="#a0c0e0" font-size="8.5" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Open</text>
+          <text x="38" y="108" fill="#F05252" font-size="8.5" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Low</text>
         </svg>
         <div class="ls-candle-label red-label">🔴 Bearish Candle<br><small>Price went DOWN — Close &lt; Open</small></div>
       </div>
@@ -1048,30 +1047,30 @@
     <div class="ls-sr-diagram">
       <svg viewBox="0 0 500 180" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:520px;height:auto;">
         <!-- Resistance line -->
-        <line x1="20" y1="45" x2="480" y2="45" stroke="#ff3366" stroke-width="1.5" stroke-dasharray="8,4"/>
-        <text x="490" y="49" fill="#ff3366" font-size="11" font-family="Share Tech Mono">R</text>
+        <line x1="20" y1="45" x2="480" y2="45" stroke="#F05252" stroke-width="1.5" stroke-dasharray="8,4"/>
+        <text x="490" y="49" fill="#F05252" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">R</text>
         <!-- Support line -->
-        <line x1="20" y1="140" x2="480" y2="140" stroke="#00ff88" stroke-width="1.5" stroke-dasharray="8,4"/>
-        <text x="490" y="144" fill="#00ff88" font-size="11" font-family="Share Tech Mono">S</text>
+        <line x1="20" y1="140" x2="480" y2="140" stroke="#3FB950" stroke-width="1.5" stroke-dasharray="8,4"/>
+        <text x="490" y="144" fill="#3FB950" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">S</text>
         <!-- Price zigzag bouncing between levels -->
         <polyline points="20,140 60,90 100,140 150,80 200,140 250,60 280,45 320,80 360,45 400,90 440,45 480,70"
-          fill="none" stroke="#00d4ff" stroke-width="2.5" stroke-linejoin="round"/>
+          fill="none" stroke="#7DB0FF" stroke-width="2.5" stroke-linejoin="round"/>
         <!-- Bounce dots at support -->
-        <circle cx="20"  cy="140" r="4" fill="#00ff88"/>
-        <circle cx="100" cy="140" r="4" fill="#00ff88"/>
-        <circle cx="200" cy="140" r="4" fill="#00ff88"/>
+        <circle cx="20"  cy="140" r="4" fill="#3FB950"/>
+        <circle cx="100" cy="140" r="4" fill="#3FB950"/>
+        <circle cx="200" cy="140" r="4" fill="#3FB950"/>
         <!-- Rejection dots at resistance -->
-        <circle cx="280" cy="45"  r="4" fill="#ff3366"/>
-        <circle cx="360" cy="45"  r="4" fill="#ff3366"/>
-        <circle cx="440" cy="45"  r="4" fill="#ff3366"/>
+        <circle cx="280" cy="45"  r="4" fill="#F05252"/>
+        <circle cx="360" cy="45"  r="4" fill="#F05252"/>
+        <circle cx="440" cy="45"  r="4" fill="#F05252"/>
         <!-- Labels -->
-        <text x="30" y="134" fill="#00ff88" font-size="9" font-family="Share Tech Mono">bounce</text>
-        <text x="110" y="134" fill="#00ff88" font-size="9" font-family="Share Tech Mono">bounce</text>
-        <text x="285" y="40" fill="#ff3366" font-size="9" font-family="Share Tech Mono">reject</text>
-        <text x="365" y="40" fill="#ff3366" font-size="9" font-family="Share Tech Mono">reject</text>
+        <text x="30" y="134" fill="#3FB950" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">bounce</text>
+        <text x="110" y="134" fill="#3FB950" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">bounce</text>
+        <text x="285" y="40" fill="#F05252" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">reject</text>
+        <text x="365" y="40" fill="#F05252" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">reject</text>
         <!-- Breakout arrow -->
-        <text x="28" y="170" fill="#a0c0e0" font-size="9" font-family="Share Tech Mono">Support = floor (buyers step in here)</text>
-        <text x="28" y="18"  fill="#a0c0e0" font-size="9" font-family="Share Tech Mono">Resistance = ceiling (sellers appear here)</text>
+        <text x="28" y="170" fill="#a0c0e0" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Support = floor (buyers step in here)</text>
+        <text x="28" y="18"  fill="#a0c0e0" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Resistance = ceiling (sellers appear here)</text>
       </svg>
     </div>
     <div class="ls-cards" style="margin-top:12px;">
@@ -1206,7 +1205,7 @@
       </div>
 
       <div class="ls-ind-card">
-        <div class="ls-ind-hdr" style="border-left-color:#00ff88">
+        <div class="ls-ind-hdr" style="border-left-color:#3FB950">
           <div class="ls-ind-name">💧 VWAP</div>
           <button class="ls-try-btn" onclick="activateIndicator('vwap')">Try it →</button>
         </div>
@@ -1241,38 +1240,38 @@
     <div class="ls-pattern-grid">
       <div class="ls-pat-card">
         <svg viewBox="0 0 140 80" class="ls-pat-svg">
-          <polyline points="10,60 30,35 50,60 70,25 90,60 110,15 130,40" fill="none" stroke="#00ff88" stroke-width="2"/>
-          <text x="5" y="75" fill="#a0c0e0" font-size="8" font-family="Share Tech Mono">Higher Highs &amp; Higher Lows</text>
+          <polyline points="10,60 30,35 50,60 70,25 90,60 110,15 130,40" fill="none" stroke="#3FB950" stroke-width="2"/>
+          <text x="5" y="75" fill="#a0c0e0" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Higher Highs &amp; Higher Lows</text>
         </svg>
         <div class="ls-pat-name green-text">⬆ Uptrend Channel</div>
         <div class="ls-pat-desc">Series of HH+HL. Buy the dips. Exit if a HL is broken.</div>
       </div>
       <div class="ls-pat-card">
         <svg viewBox="0 0 140 80" class="ls-pat-svg">
-          <polyline points="10,20 30,45 50,25 70,55 90,30 110,65 130,45" fill="none" stroke="#ff3366" stroke-width="2"/>
-          <text x="5" y="75" fill="#a0c0e0" font-size="8" font-family="Share Tech Mono">Lower Highs &amp; Lower Lows</text>
+          <polyline points="10,20 30,45 50,25 70,55 90,30 110,65 130,45" fill="none" stroke="#F05252" stroke-width="2"/>
+          <text x="5" y="75" fill="#a0c0e0" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Lower Highs &amp; Lower Lows</text>
         </svg>
         <div class="ls-pat-name red-text">⬇ Downtrend Channel</div>
         <div class="ls-pat-desc">Series of LH+LL. Stay out or short. Exit when a LH is broken.</div>
       </div>
       <div class="ls-pat-card">
         <svg viewBox="0 0 140 80" class="ls-pat-svg">
-          <line x1="10" y1="20" x2="130" y2="20" stroke="#ff3366" stroke-width="1.5" stroke-dasharray="5,3"/>
-          <polyline points="10,55 35,20 60,55 85,20 120,55" fill="none" stroke="#00d4ff" stroke-width="2"/>
-          <circle cx="35" cy="20" r="4" fill="#ff3366"/>
-          <circle cx="85" cy="20" r="4" fill="#ff3366"/>
-          <text x="5" y="75" fill="#a0c0e0" font-size="8" font-family="Share Tech Mono">Two peaks at same level</text>
+          <line x1="10" y1="20" x2="130" y2="20" stroke="#F05252" stroke-width="1.5" stroke-dasharray="5,3"/>
+          <polyline points="10,55 35,20 60,55 85,20 120,55" fill="none" stroke="#7DB0FF" stroke-width="2"/>
+          <circle cx="35" cy="20" r="4" fill="#F05252"/>
+          <circle cx="85" cy="20" r="4" fill="#F05252"/>
+          <text x="5" y="75" fill="#a0c0e0" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Two peaks at same level</text>
         </svg>
         <div class="ls-pat-name red-text">⛰⛰ Double Top</div>
         <div class="ls-pat-desc">Two highs at the same level = bearish reversal. Price likely drops after the second peak.</div>
       </div>
       <div class="ls-pat-card">
         <svg viewBox="0 0 140 80" class="ls-pat-svg">
-          <line x1="10" y1="60" x2="130" y2="60" stroke="#00ff88" stroke-width="1.5" stroke-dasharray="5,3"/>
-          <polyline points="10,25 35,60 60,25 85,60 120,25" fill="none" stroke="#00d4ff" stroke-width="2"/>
-          <circle cx="35" cy="60" r="4" fill="#00ff88"/>
-          <circle cx="85" cy="60" r="4" fill="#00ff88"/>
-          <text x="5" y="75" fill="#a0c0e0" font-size="8" font-family="Share Tech Mono">Two lows at same level</text>
+          <line x1="10" y1="60" x2="130" y2="60" stroke="#3FB950" stroke-width="1.5" stroke-dasharray="5,3"/>
+          <polyline points="10,25 35,60 60,25 85,60 120,25" fill="none" stroke="#7DB0FF" stroke-width="2"/>
+          <circle cx="35" cy="60" r="4" fill="#3FB950"/>
+          <circle cx="85" cy="60" r="4" fill="#3FB950"/>
+          <text x="5" y="75" fill="#a0c0e0" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Two lows at same level</text>
         </svg>
         <div class="ls-pat-name green-text">🏔🏔 Double Bottom</div>
         <div class="ls-pat-desc">Two lows at the same level = bullish reversal. Price likely rises after the second bounce.</div>
@@ -1280,19 +1279,19 @@
       <div class="ls-pat-card">
         <svg viewBox="0 0 140 80" class="ls-pat-svg">
           <polyline points="15,55 35,25 55,55" fill="none" stroke="#ff9600" stroke-width="1.5"/>
-          <line x1="55" y1="55" x2="85" y2="35" stroke="#00d4ff" stroke-width="1.5"/>
+          <line x1="55" y1="55" x2="85" y2="35" stroke="#7DB0FF" stroke-width="1.5"/>
           <line x1="55" y1="55" x2="85" y2="55" stroke="#a0c0e0" stroke-width="1" stroke-dasharray="4,3"/>
-          <polyline points="85,35 105,55 125,20" fill="none" stroke="#00ff88" stroke-width="2"/>
-          <text x="5" y="75" fill="#a0c0e0" font-size="8" font-family="Share Tech Mono">Consolidation → Breakout</text>
+          <polyline points="85,35 105,55 125,20" fill="none" stroke="#3FB950" stroke-width="2"/>
+          <text x="5" y="75" fill="#a0c0e0" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Consolidation → Breakout</text>
         </svg>
         <div class="ls-pat-name">📐 Flag / Pennant</div>
         <div class="ls-pat-desc">Strong move (pole), then tight consolidation (flag), then breakout in same direction. Continuation pattern.</div>
       </div>
       <div class="ls-pat-card">
         <svg viewBox="0 0 140 80" class="ls-pat-svg">
-          <polyline points="10,65 30,40 50,60 70,20 90,50 110,65 130,65" fill="none" stroke="#00d4ff" stroke-width="2"/>
+          <polyline points="10,65 30,40 50,60 70,20 90,50 110,65 130,65" fill="none" stroke="#7DB0FF" stroke-width="2"/>
           <line x1="10" y1="48" x2="130" y2="48" stroke="#ffc800" stroke-width="1" stroke-dasharray="5,3"/>
-          <text x="5" y="75" fill="#a0c0e0" font-size="8" font-family="Share Tech Mono">Center shoulder - head - shoulder</text>
+          <text x="5" y="75" fill="#a0c0e0" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Center shoulder - head - shoulder</text>
         </svg>
         <div class="ls-pat-name red-text">👤 Head &amp; Shoulders</div>
         <div class="ls-pat-desc">Left shoulder, higher head, lower right shoulder. Classic reversal. Break of neckline = strong sell signal.</div>
@@ -1310,8 +1309,8 @@
     <div class="ls-fib-wrap">
       <div class="ls-fib-levels">
         <div class="ls-fib-row" style="--fc:#9664ff"><span class="fib-pct">0%</span><span class="fib-desc">The starting high — absolute top of the move</span></div>
-        <div class="ls-fib-row" style="--fc:#00d4ff"><span class="fib-pct">23.6%</span><span class="fib-desc">Shallow retracement. Common in strong uptrends. Weak pullback level.</span></div>
-        <div class="ls-fib-row" style="--fc:#00ff88"><span class="fib-pct">38.2%</span><span class="fib-desc">Moderate retracement. Good entry zone in bull markets.</span></div>
+        <div class="ls-fib-row" style="--fc:#7DB0FF"><span class="fib-pct">23.6%</span><span class="fib-desc">Shallow retracement. Common in strong uptrends. Weak pullback level.</span></div>
+        <div class="ls-fib-row" style="--fc:#3FB950"><span class="fib-pct">38.2%</span><span class="fib-desc">Moderate retracement. Good entry zone in bull markets.</span></div>
         <div class="ls-fib-row" style="--fc:#ffc800"><span class="fib-pct">50%</span><span class="fib-desc">Psychological midpoint. Not technically Fibonacci but widely watched.</span></div>
         <div class="ls-fib-row golden" style="--fc:#ff9600"><span class="fib-pct">61.8% ✨</span><span class="fib-desc">The Golden Ratio — the most important level. Price bounces here very often.</span></div>
         <div class="ls-fib-row" style="--fc:#ff6060"><span class="fib-pct">78.6%</span><span class="fib-desc">Deep retracement. Last line of defense before full retracement to start.</span></div>
@@ -1407,7 +1406,7 @@
       <button class="msb" onclick="setMSort(this,'price_change_asc_24h')">Losers</button>
       <span class="m-cnt" id="mCnt"></span>
     </div>
-    <div class="m-body"><div class="tg" id="tGrid"><div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--text3);font-family:'Share Tech Mono',monospace;"><div class="spin" style="margin:0 auto 12px;"></div>Loading…</div></div></div>
+    <div class="m-body"><div class="tg" id="tGrid"><div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--text3);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;"><div class="spin" style="margin:0 auto 12px;"></div>Loading…</div></div></div>
     <div class="m-pg" id="mPg"></div>
   </div>
 </div>
@@ -1579,7 +1578,7 @@
           📋 Copy Image
         </button>
       </div>
-      <div style="font-size:.62rem;color:var(--text3);font-family:'Share Tech Mono',monospace;text-align:center;">
+      <div style="font-size:.62rem;color:var(--text3);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:center;">
         Watermarked with Token-Tokens by HattyHats (token-tokens.org) · High-res 1200×675 PNG
       </div>
     </div>

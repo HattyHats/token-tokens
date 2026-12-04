@@ -71,7 +71,7 @@ window.enterApp = enterApp;
   // Digital Crypto Coin archetypes with authentic palettes & glowing symbols
   const COIN_TYPES = [
     { sym: '₿', name: 'BTC', color: '#ffb300', glow: 'rgba(255,179,0,0.85)', rim: '#ffe082', bgGrad: ['#3e2000', '#150800'] },
-    { sym: 'Ξ', name: 'ETH', color: '#00e5ff', glow: 'rgba(0,229,255,0.85)', rim: '#80d8ff', bgGrad: ['#002b4d', '#001021'] },
+    { sym: 'Ξ', name: 'ETH', color: '#7DB0FF', glow: 'rgba(125,176,255,0.85)', rim: '#80d8ff', bgGrad: ['#002b4d', '#001021'] },
     { sym: '◎', name: 'SOL', color: '#14f195', glow: 'rgba(153,69,255,0.85)', rim: '#a7ffeb', bgGrad: ['#2b084e', '#0f021c'] },
     { sym: '₳', name: 'ADA', color: '#0091ea', glow: 'rgba(0,145,234,0.85)', rim: '#40c4ff', bgGrad: ['#002447', '#000f21'] },
     { sym: 'Ð', name: 'DOGE', color: '#ffd600', glow: 'rgba(255,214,0,0.85)', rim: '#fff59d', bgGrad: ['#382d00', '#171200'] },
@@ -209,12 +209,6 @@ window.enterApp = enterApp;
       ctx.scale(flipScale, 1);
       ctx.globalAlpha = alpha;
 
-      // Glow halo for approaching coins
-      if (scale > 0.55) {
-        ctx.shadowColor = coin.type.glow;
-        ctx.shadowBlur = Math.min(22, 34 * scale);
-      }
-
       // Draw Coin Outer Rim (3D thickness when angled)
       if (absFlip < 0.85) {
         ctx.beginPath();
@@ -252,7 +246,7 @@ window.enterApp = enterApp;
       if (absFlip > 0.28 && r > 7) {
         ctx.globalAlpha = alpha;
         ctx.fillStyle = coin.type.color;
-        ctx.font = `bold ${Math.round(r * 1.05)}px 'Orbitron', 'Share Tech Mono', sans-serif`;
+        ctx.font = `bold ${Math.round(r * 1.05)}px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(coin.type.sym, 0, r * 0.04);
@@ -294,17 +288,17 @@ window.enterApp = enterApp;
     if (_splashDone) return;
     clearInterval(progTimer);
     updateSplashProgress(100, 'Terminal feeds online. Ready.');
-  }, 1600);
+  }, 200);
 
   // At ~1.9s, automatically dissolve splash screen and reveal terminal
   setTimeout(() => {
     enterApp();
-  }, 1900);
+  }, 320);
 
   // Backup safety net (reveals terminal under any circumstance)
   setTimeout(() => {
     if (!_splashDone) enterApp();
-  }, 2800);
+  }, 1200);
 
   // Optional: Click anywhere on splash screen to enter immediately
   c.parentElement?.addEventListener('click', enterApp);
@@ -906,42 +900,42 @@ function renderTTGameCanvas(revealCount = 0){
     const gp = maxP - (maxP - minP) * (i / 4);
     ctx.beginPath(); ctx.moveTo(PAD_L, gy); ctx.lineTo(W - PAD_R, gy); ctx.stroke();
     ctx.fillStyle = '#617d9e';
-    ctx.font = '600 11px "Share Tech Mono", monospace';
+    ctx.font = '600 11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
     ctx.textAlign = 'left';
     ctx.fillText('$' + fP(gp), W - PAD_R + 8, gy + 4);
   }
 
   // Pre-candles vs Future separator line
   const sepX = toX(pre.length - 1) + slotW / 2;
-  ctx.strokeStyle = 'rgba(0, 212, 255, 0.4)';
+  ctx.strokeStyle = 'rgba(125,176,255, 0.4)';
   ctx.setLineDash([4, 4]);
   ctx.beginPath(); ctx.moveTo(sepX, PAD_T); ctx.lineTo(sepX, H - PAD_B); ctx.stroke();
   ctx.setLineDash([]);
 
   // Labels for Pre-market vs Future
   ctx.fillStyle = 'rgba(122, 156, 192, 0.8)';
-  ctx.font = '600 11px "Share Tech Mono", monospace';
+  ctx.font = '600 11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
   ctx.textAlign = 'right';
   ctx.fillText('◄ 30-DAY PRICE ACTION', sepX - 10, PAD_T + 16);
 
-  ctx.fillStyle = revealCount > 0 ? '#00e5ff' : 'rgba(255, 200, 0, 0.7)';
+  ctx.fillStyle = revealCount > 0 ? '#7DB0FF' : 'rgba(255, 200, 0, 0.7)';
   ctx.textAlign = 'left';
   ctx.fillText(revealCount >= 10 ? '10-DAY OUTCOME REVEALED ►' : '10-DAY REVEAL ZONE ►', sepX + 10, PAD_T + 16);
 
   // Entry price dashed line
   const entryP = pre[pre.length - 1].c;
   const entryY = toY(entryP);
-  ctx.strokeStyle = TT_STATE.side === 'long' ? '#00ff88' : '#ff3366';
+  ctx.strokeStyle = TT_STATE.side === 'long' ? '#3FB950' : '#F05252';
   ctx.lineWidth = 1.5;
   ctx.setLineDash([6, 3]);
   ctx.beginPath(); ctx.moveTo(PAD_L, entryY); ctx.lineTo(W - PAD_R, entryY); ctx.stroke();
   ctx.setLineDash([]);
 
   // Entry badge
-  ctx.fillStyle = TT_STATE.side === 'long' ? '#00ff88' : '#ff3366';
+  ctx.fillStyle = TT_STATE.side === 'long' ? '#3FB950' : '#F05252';
   ctx.fillRect(W - PAD_R, entryY - 11, 70, 22);
   ctx.fillStyle = '#050810';
-  ctx.font = '700 10px "Share Tech Mono", monospace';
+  ctx.font = '700 10px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
   ctx.textAlign = 'center';
   ctx.fillText((TT_STATE.side === 'long' ? '▲ LONG' : '▼ SHORT'), W - PAD_R + 35, entryY + 4);
 
@@ -954,7 +948,7 @@ function renderTTGameCanvas(revealCount = 0){
     const cyHigh = toY(c.h);
     const cyLow = toY(c.l);
     const isBull = c.c >= c.o;
-    const color = isBull ? '#00ff88' : '#ff3366';
+    const color = isBull ? '#3FB950' : '#F05252';
 
     // Wick
     ctx.strokeStyle = color;
@@ -987,8 +981,8 @@ function renderTTGameCanvas(revealCount = 0){
       const isPos = pnlUSD >= 0;
 
       pill.style.display = 'block';
-      pill.style.color = isPos ? '#00ff88' : '#ff3366';
-      pill.style.borderColor = isPos ? '#00ff88' : '#ff3366';
+      pill.style.color = isPos ? '#3FB950' : '#F05252';
+      pill.style.borderColor = isPos ? '#3FB950' : '#F05252';
       pill.textContent = `${isPos ? '+' : '-'}$${fP(Math.abs(pnlUSD))} (${isPos ? '+' : ''}${pnlPct.toFixed(1)}%)`;
     } else {
       pill.style.display = 'none';
@@ -1069,7 +1063,7 @@ function finalizeTTGameOutcome(){
     badge.textContent = isWin ? `🎉 WINNER! +${pnlPct.toFixed(1)}%` : `🛑 STOPPED OUT! ${pnlPct.toFixed(1)}%`;
   }
   if(pnlEl){
-    pnlEl.style.color = isWin ? '#00ff88' : '#ff3366';
+    pnlEl.style.color = isWin ? '#3FB950' : '#F05252';
     pnlEl.textContent = `${pnlUSD >= 0 ? '+' : '-'}$${fP(Math.abs(pnlUSD))} USD (Bankroll: $${fP(TT_STATE.bankroll)})`;
   }
   if(title) title.textContent = `🚀 UNMASKED ASSET: ${sc.realAsset} — ${sc.realDate}`;
@@ -1164,7 +1158,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bullish',
     winRate: '72% Win Rate',
     timeframe: 'Daily / 4H',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="10" y1="70" x2="190" y2="20" stroke="#ffc800" stroke-width="2.5"/><line x1="10" y1="50" x2="190" y2="40" stroke="#7a9cc0" stroke-width="2" stroke-dasharray="4,4"/><circle cx="105" cy="45" r="5" fill="#00ff88"/><text x="115" y="42" fill="#00ff88" font-size="10" font-family="Share Tech Mono">50 MA &gt; 200 MA</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="10" y1="70" x2="190" y2="20" stroke="#ffc800" stroke-width="2.5"/><line x1="10" y1="50" x2="190" y2="40" stroke="#7a9cc0" stroke-width="2" stroke-dasharray="4,4"/><circle cx="105" cy="45" r="5" fill="#3FB950"/><text x="115" y="42" fill="#3FB950" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">50 MA &gt; 200 MA</text></svg>`,
     desc: 'Occurs when the 50-period moving average crosses above the 200-period moving average. Signals a massive shift from long-term seller dominance to aggressive institutional accumulation.',
     entry: 'Enter long on the confirmed candle close after the 50 MA crosses above the 200 MA, or on a back-test retest of the cross.',
     stop: 'Place stop-loss 2% to 4% below the 200 MA support level.',
@@ -1177,7 +1171,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bearish',
     winRate: '69% Win Rate',
     timeframe: 'Daily / 4H',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="10" y1="20" x2="190" y2="70" stroke="#ff3366" stroke-width="2.5"/><line x1="10" y1="40" x2="190" y2="50" stroke="#7a9cc0" stroke-width="2" stroke-dasharray="4,4"/><circle cx="105" cy="45" r="5" fill="#ff3366"/><text x="115" y="55" fill="#ff3366" font-size="10" font-family="Share Tech Mono">50 MA &lt; 200 MA</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="10" y1="20" x2="190" y2="70" stroke="#F05252" stroke-width="2.5"/><line x1="10" y1="40" x2="190" y2="50" stroke="#7a9cc0" stroke-width="2" stroke-dasharray="4,4"/><circle cx="105" cy="45" r="5" fill="#F05252"/><text x="115" y="55" fill="#F05252" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">50 MA &lt; 200 MA</text></svg>`,
     desc: 'Occurs when the 50-period moving average crosses below the 200-period moving average. Signals that long-term momentum has deteriorated into a systemic bear trend.',
     entry: 'Enter short on confirmed daily close below the cross, or on relief rallies retesting the descending 50 MA.',
     stop: 'Place stop-loss above the 50 MA or previous swing high.',
@@ -1190,7 +1184,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bullish',
     winRate: '68% Win Rate',
     timeframe: '1H / 4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="25" y1="75" x2="65" y2="25" stroke="#00ff88" stroke-width="3"/><line x1="65" y1="25" x2="135" y2="45" stroke="#00e5ff" stroke-width="1.5"/><line x1="65" y1="45" x2="135" y2="65" stroke="#00e5ff" stroke-width="1.5"/><polyline points="135,45 175,15" stroke="#00ff88" stroke-width="2.5" stroke-dasharray="3,3"/><text x="120" y="20" fill="#00ff88" font-size="10" font-family="Share Tech Mono">Breakout ▲</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="25" y1="75" x2="65" y2="25" stroke="#3FB950" stroke-width="3"/><line x1="65" y1="25" x2="135" y2="45" stroke="#7DB0FF" stroke-width="1.5"/><line x1="65" y1="45" x2="135" y2="65" stroke="#7DB0FF" stroke-width="1.5"/><polyline points="135,45 175,15" stroke="#3FB950" stroke-width="2.5" stroke-dasharray="3,3"/><text x="120" y="20" fill="#3FB950" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Breakout ▲</text></svg>`,
     desc: 'A sharp, near-vertical upward advance (the pole) followed by a calm, downward-sloping consolidation channel (the flag) on drying volume. Sellers cannot drive prices down, setting up a second explosive leg up.',
     entry: 'Buy on a decisive breakout candle close above the upper descending flag trendline with rising volume.',
     stop: 'Place stop-loss just below the lowest trough of the flag channel.',
@@ -1203,7 +1197,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bearish',
     winRate: '67% Win Rate',
     timeframe: '1H / 4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="25" y1="15" x2="65" y2="65" stroke="#ff3366" stroke-width="3"/><line x1="65" y1="65" x2="135" y2="45" stroke="#ffc800" stroke-width="1.5"/><line x1="65" y1="45" x2="135" y2="25" stroke="#ffc800" stroke-width="1.5"/><polyline points="135,45 175,75" stroke="#ff3366" stroke-width="2.5" stroke-dasharray="3,3"/><text x="120" y="80" fill="#ff3366" font-size="10" font-family="Share Tech Mono">Breakdown ▼</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="25" y1="15" x2="65" y2="65" stroke="#F05252" stroke-width="3"/><line x1="65" y1="65" x2="135" y2="45" stroke="#ffc800" stroke-width="1.5"/><line x1="65" y1="45" x2="135" y2="25" stroke="#ffc800" stroke-width="1.5"/><polyline points="135,45 175,75" stroke="#F05252" stroke-width="2.5" stroke-dasharray="3,3"/><text x="120" y="80" fill="#F05252" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Breakdown ▼</text></svg>`,
     desc: 'A sharp downward selloff (flagpole) followed by a slow, upward-drifting consolidation channel on low volume. Bids are weak and hesitant, signaling an impending breakdown.',
     entry: 'Sell or short on a clean break and close below the lower ascending trendline.',
     stop: 'Place stop-loss above the highest crest of the flag channel.',
@@ -1216,7 +1210,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bullish',
     winRate: '75% Win Rate',
     timeframe: '4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="15" y1="20" x2="55" y2="70" stroke="#7a9cc0" stroke-width="2"/><line x1="55" y1="70" x2="95" y2="35" stroke="#7a9cc0" stroke-width="2"/><line x1="95" y1="35" x2="135" y2="70" stroke="#7a9cc0" stroke-width="2"/><line x1="135" y1="70" x2="185" y2="20" stroke="#00ff88" stroke-width="2.5"/><line x1="30" y1="35" x2="190" y2="35" stroke="#ffc800" stroke-width="1" stroke-dasharray="3,3"/><text x="120" y="30" fill="#ffc800" font-size="9" font-family="Share Tech Mono">Neckline</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="15" y1="20" x2="55" y2="70" stroke="#7a9cc0" stroke-width="2"/><line x1="55" y1="70" x2="95" y2="35" stroke="#7a9cc0" stroke-width="2"/><line x1="95" y1="35" x2="135" y2="70" stroke="#7a9cc0" stroke-width="2"/><line x1="135" y1="70" x2="185" y2="20" stroke="#3FB950" stroke-width="2.5"/><line x1="30" y1="35" x2="190" y2="35" stroke="#ffc800" stroke-width="1" stroke-dasharray="3,3"/><text x="120" y="30" fill="#ffc800" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Neckline</text></svg>`,
     desc: 'Price reaches a low, rebounds to a peak (neckline), drops back to test the low, and aggressively rejects lower prices. Signals strong buyer defense and a definitive momentum reversal.',
     entry: 'Enter on a breakout close above the neckline resistance, or on a successful pullback retest of the neckline.',
     stop: 'Place stop-loss below the second trough low or halfway down the pattern.',
@@ -1229,7 +1223,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bearish',
     winRate: '73% Win Rate',
     timeframe: '4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="15" y1="70" x2="55" y2="20" stroke="#7a9cc0" stroke-width="2"/><line x1="55" y1="20" x2="95" y2="55" stroke="#7a9cc0" stroke-width="2"/><line x1="95" y1="55" x2="135" y2="20" stroke="#7a9cc0" stroke-width="2"/><line x1="135" y1="20" x2="185" y2="70" stroke="#ff3366" stroke-width="2.5"/><line x1="30" y1="55" x2="190" y2="55" stroke="#ffc800" stroke-width="1" stroke-dasharray="3,3"/><text x="120" y="66" fill="#ffc800" font-size="9" font-family="Share Tech Mono">Neckline</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="15" y1="70" x2="55" y2="20" stroke="#7a9cc0" stroke-width="2"/><line x1="55" y1="20" x2="95" y2="55" stroke="#7a9cc0" stroke-width="2"/><line x1="95" y1="55" x2="135" y2="20" stroke="#7a9cc0" stroke-width="2"/><line x1="135" y1="20" x2="185" y2="70" stroke="#F05252" stroke-width="2.5"/><line x1="30" y1="55" x2="190" y2="55" stroke="#ffc800" stroke-width="1" stroke-dasharray="3,3"/><text x="120" y="66" fill="#ffc800" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Neckline</text></svg>`,
     desc: 'Price rallies to a resistance peak, pulls back to a neckline trough, tests the peak a second time, and fails with heavy selling volume. Signals buyer exhaustion and trend termination.',
     entry: 'Short on a decisive breakdown close below the neckline support.',
     stop: 'Place stop-loss above the second peak or neckline.',
@@ -1242,7 +1236,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bearish',
     winRate: '78% Win Rate',
     timeframe: '4H / Daily / Weekly',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><polyline points="20,65 50,35 80,65 110,15 140,65 170,35 190,75" fill="none" stroke="#ff3366" stroke-width="2"/><line x1="30" y1="65" x2="180" y2="65" stroke="#ffc800" stroke-width="1" stroke-dasharray="3,3"/><text x="100" y="10" fill="#ffffff" font-size="8" font-family="Share Tech Mono" text-anchor="middle">HEAD</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><polyline points="20,65 50,35 80,65 110,15 140,65 170,35 190,75" fill="none" stroke="#F05252" stroke-width="2"/><line x1="30" y1="65" x2="180" y2="65" stroke="#ffc800" stroke-width="1" stroke-dasharray="3,3"/><text x="100" y="10" fill="#ffffff" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"text-anchor="middle">HEAD</text></svg>`,
     desc: 'Features a left shoulder peak, a higher head peak, and a lower right shoulder peak connected by a neckline support. Demonstrates buyers failing to create a higher high on the right shoulder.',
     entry: 'Enter short when price breaks and closes below the neckline support.',
     stop: 'Place stop-loss above the right shoulder high.',
@@ -1255,7 +1249,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bullish',
     winRate: '79% Win Rate',
     timeframe: '4H / Daily / Weekly',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><polyline points="20,25 50,55 80,25 110,75 140,25 170,55 190,15" fill="none" stroke="#00ff88" stroke-width="2"/><line x1="30" y1="25" x2="180" y2="25" stroke="#ffc800" stroke-width="1" stroke-dasharray="3,3"/><text x="100" y="85" fill="#ffffff" font-size="8" font-family="Share Tech Mono" text-anchor="middle">HEAD</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><polyline points="20,25 50,55 80,25 110,75 140,25 170,55 190,15" fill="none" stroke="#3FB950" stroke-width="2"/><line x1="30" y1="25" x2="180" y2="25" stroke="#ffc800" stroke-width="1" stroke-dasharray="3,3"/><text x="100" y="85" fill="#ffffff" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"text-anchor="middle">HEAD</text></svg>`,
     desc: 'A bullish reversal pattern consisting of a left shoulder trough, a deeper head trough, and a higher right shoulder trough. Indicates sellers are completely exhausted and bulls are taking control.',
     entry: 'Buy when price breaks and closes above the neckline resistance.',
     stop: 'Place stop-loss below the right shoulder low.',
@@ -1268,7 +1262,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bullish',
     winRate: '71% Win Rate',
     timeframe: '1H / 4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="30" y1="25" x2="170" y2="25" stroke="#ff3366" stroke-width="2"/><line x1="30" y1="75" x2="150" y2="25" stroke="#00ff88" stroke-width="2"/><polyline points="30,75 60,25 90,55 120,25 140,40 175,15" fill="none" stroke="#00e5ff" stroke-width="1.5"/><text x="145" y="15" fill="#00ff88" font-size="9" font-family="Share Tech Mono">Break ▲</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="30" y1="25" x2="170" y2="25" stroke="#F05252" stroke-width="2"/><line x1="30" y1="75" x2="150" y2="25" stroke="#3FB950" stroke-width="2"/><polyline points="30,75 60,25 90,55 120,25 140,40 175,15" fill="none" stroke="#7DB0FF" stroke-width="1.5"/><text x="145" y="15" fill="#3FB950" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Break ▲</text></svg>`,
     desc: 'Formed by a flat horizontal resistance ceiling and an ascending lower trendline of higher lows. Buyers are stepping in earlier and earlier on every dip, pressuring supply at resistance.',
     entry: 'Buy on a high-volume candle close above the horizontal resistance.',
     stop: 'Place stop-loss below the most recent higher swing low.',
@@ -1281,7 +1275,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bearish',
     winRate: '70% Win Rate',
     timeframe: '1H / 4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="30" y1="65" x2="170" y2="65" stroke="#00ff88" stroke-width="2"/><line x1="30" y1="15" x2="150" y2="65" stroke="#ff3366" stroke-width="2"/><polyline points="30,15 60,65 90,35 120,65 140,50 175,75" fill="none" stroke="#00e5ff" stroke-width="1.5"/><text x="145" y="85" fill="#ff3366" font-size="9" font-family="Share Tech Mono">Break ▼</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="30" y1="65" x2="170" y2="65" stroke="#3FB950" stroke-width="2"/><line x1="30" y1="15" x2="150" y2="65" stroke="#F05252" stroke-width="2"/><polyline points="30,15 60,65 90,35 120,65 140,50 175,75" fill="none" stroke="#7DB0FF" stroke-width="1.5"/><text x="145" y="85" fill="#F05252" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Break ▼</text></svg>`,
     desc: 'Formed by a flat horizontal support floor and a descending upper trendline of lower highs. Sellers are aggressively pushing rallies lower until floor support inevitably snaps.',
     entry: 'Short on a decisive close below the horizontal support line.',
     stop: 'Place stop-loss above the most recent lower swing high.',
@@ -1294,7 +1288,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bullish',
     winRate: '74% Win Rate',
     timeframe: '1H / 4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="30" y1="30" x2="160" y2="55" stroke="#ff3366" stroke-width="2"/><text x="165" y="55" fill="#ff3366" font-size="8" font-family="Share Tech Mono">Price: Lower Low</text><line x1="30" y1="80" x2="160" y2="65" stroke="#00ff88" stroke-width="2"/><text x="165" y="75" fill="#00ff88" font-size="8" font-family="Share Tech Mono">RSI: Higher Low</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="30" y1="30" x2="160" y2="55" stroke="#F05252" stroke-width="2"/><text x="165" y="55" fill="#F05252" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Price: Lower Low</text><line x1="30" y1="80" x2="160" y2="65" stroke="#3FB950" stroke-width="2"/><text x="165" y="75" fill="#3FB950" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">RSI: Higher Low</text></svg>`,
     desc: 'Price forms a lower low, but the Relative Strength Index (RSI) forms a higher low. This indicates that downside selling momentum is rapidly evaporating even as price momentarily dips.',
     entry: 'Enter long when RSI crosses back above 30 or 40 and price prints a bullish reversal candle.',
     stop: 'Place stop-loss below the recent price swing low wick.',
@@ -1307,7 +1301,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'neutral',
     winRate: '76% Win Rate',
     timeframe: '1H / 4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><path d="M10,20 Q60,30 100,42 Q140,30 190,10" fill="none" stroke="#00e5ff" stroke-width="2"/><path d="M10,70 Q60,60 100,48 Q140,60 190,80" fill="none" stroke="#00e5ff" stroke-width="2"/><circle cx="100" cy="45" r="4" fill="#ffc800"/><text x="110" y="47" fill="#ffc800" font-size="9" font-family="Share Tech Mono">SQUEEZE</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><path d="M10,20 Q60,30 100,42 Q140,30 190,10" fill="none" stroke="#7DB0FF" stroke-width="2"/><path d="M10,70 Q60,60 100,48 Q140,60 190,80" fill="none" stroke="#7DB0FF" stroke-width="2"/><circle cx="100" cy="45" r="4" fill="#ffc800"/><text x="110" y="47" fill="#ffc800" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">SQUEEZE</text></svg>`,
     desc: 'Upper and lower Bollinger Bands contract to extreme narrowness, indicating historic volatility compression. In financial markets, periods of extreme calm are always followed by explosive volatility expansions.',
     entry: 'Enter in the direction of the candle that closes completely outside the contracting bands with volume.',
     stop: 'Place stop-loss on the opposite side of the 20-period middle moving average band.',
@@ -1331,7 +1325,7 @@ function renderPatternGuide(filterCat = 'all', searchTerm = '', highlightId = ''
 
   if(!list.length){
     grid.innerHTML = `
-      <div style="grid-column:1/-1;text-align:center;padding:40px 20px;color:var(--text3);font-family:'Share Tech Mono',monospace;">
+      <div style="grid-column:1/-1;text-align:center;padding:40px 20px;color:var(--text3);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">
         🔍 No chart patterns found matching "${escHtml(searchTerm)}". Try searching "Flag", "Cross", "Triangle", or "Reversal".
       </div>
     `;
@@ -1442,7 +1436,7 @@ window.ST = ST;
 // ── Drawing Tools State (Per-Coin Storage) ──────────────────────────────────
 const DRW = {
   tool:   null,        // 'line'|'hline'|'ray'|'rect'|'fib'|'note'|null
-  color:  '#00d4ff',   // active draw color
+  color:  '#7DB0FF',   // active draw color
   byCoin: {},          // { [coinId]: [{type,color,...}] }
   drawings: [],        // active coin's completed drawings array
   pending: null,       // drawing in progress {type,color,p1:{gi,price},p2:{gi,price}|null}
@@ -2289,13 +2283,20 @@ const LivePriceEngine = {
         updateSimUI();
       }
 
-      // Throttle canvas rendering with requestAnimationFrame
+      // Coalesce live ticks: a full chart repaint is only useful a few times a
+      // second, not on every animation frame. Interactions (pan/zoom/timeframe)
+      // still call renderChart directly and stay immediate.
       if(!this.renderScheduled){
         this.renderScheduled = true;
-        requestAnimationFrame(() => {
+        const LIVE_PAINT_MS = 160;
+        const wait = Math.max(0, LIVE_PAINT_MS - (Date.now() - (this._lastLivePaintAt || 0)));
+        const paint = () => {
           this.renderScheduled = false;
+          this._lastLivePaintAt = Date.now();
           renderChart();
-        });
+        };
+        if(wait === 0) requestAnimationFrame(paint);
+        else setTimeout(paint, wait);
       }
   },
 
@@ -3737,7 +3738,7 @@ function renderWL(prev){
         <button class="cc-mv" onclick="moveWLItem(${i},-1,event)" title="Move up">▲</button>
         <button class="cc-mv" onclick="moveWLItem(${i},1,event)" title="Move down">▼</button>
       </div>
-      <button class="cc-rm" onclick="removeFromWL('${escJs(c.id)}',event)">✕</button>
+      <button class="cc-rm" title="Remove ${escHtml(c.symbol||'')} from watchlist" aria-label="Remove ${escHtml(c.name||c.symbol||'')} from watchlist" onclick="removeFromWL('${escJs(c.id)}',event)">✕</button>
       <button class="cc-info-btn"
         data-id="${escHtml(c.id)}" data-name="${escHtml(c.name)}" data-sym="${escHtml(c.symbol||'')}" data-img="${escHtml(safeImg)}"
         onmouseenter="cipHover(this)" onmouseleave="hideCoinInfo()"
@@ -4047,7 +4048,7 @@ async function fetchModal(){
   const sig = _fetchModalAbort.signal;
 
   const tg = document.getElementById('tGrid');
-  tg.innerHTML = `<div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--text3);font-family:'Share Tech Mono',monospace;"><div class="spin" style="margin:0 auto 12px;"></div>Loading tokens…</div>`;
+  tg.innerHTML = `<div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--text3);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;"><div class="spin" style="margin:0 auto 12px;"></div>Loading tokens…</div>`;
   document.getElementById('mPg').innerHTML = '';
   const b = ST.mb;
 
@@ -4192,11 +4193,11 @@ async function fetchModal(){
     renderModal();
     renderMPg();
   } else {
-    tg.innerHTML = `<div style="grid-column:1/-1;padding:32px 20px;text-align:center;color:var(--text3);font-family:'Share Tech Mono',monospace;line-height:2;">
+    tg.innerHTML = `<div style="grid-column:1/-1;padding:32px 20px;text-align:center;color:var(--text3);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;line-height:2;">
       <div style="font-size:1.5rem;margin-bottom:8px;">⚠</div>
       <div style="color:var(--text);margin-bottom:8px;">Could not load token data</div>
       <div style="font-size:.75rem;margin-bottom:16px;">Network connection issue. Please check your internet connection.</div>
-      <button onclick="fetchModal()" style="background:rgba(0,212,255,.1);border:1px solid var(--accent);color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:.78rem;padding:8px 20px;border-radius:5px;cursor:pointer;margin-top:4px;">↻ Try Again</button>
+      <button onclick="fetchModal()" style="background:rgba(125,176,255,.1);border:1px solid var(--accent);color:var(--accent);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.78rem;padding:8px 20px;border-radius:5px;cursor:pointer;margin-top:4px;">↻ Try Again</button>
     </div>`;
   }
 }
@@ -4263,7 +4264,7 @@ function renderModal(){
           <div class="tc-pr">${c.price!=null?'$'+fP(c.price):'—'}</div>
           ${c.mcap?`<div class="tc-mc">MCap: $${fL(c.mcap)}</div>`:''}
         </div>
-        ${c.high24?`<div style="font-family:'Share Tech Mono',monospace;font-size:.6rem;color:var(--text3);text-align:right;">H: $${fP(c.high24)}<br>L: $${fP(c.low24)}</div>`:''}
+        ${c.high24?`<div style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.6rem;color:var(--text3);text-align:right;">H: $${fP(c.high24)}<br>L: $${fP(c.low24)}</div>`:''}
       </div>
       <div class="tc-btns">
         <button class="tc-view" onclick="selectCoin('${escJs(c.id)}','${escJs(c.name||sym)}','${escJs(sym)}','${escJs(safeImg)}',${Number(c.price)||0});closeModal()">📊 Chart</button>
@@ -4325,16 +4326,27 @@ function renderChart(){
   if(typeof updateSimUI === 'function') updateSimUI();
   const zone = document.getElementById('chartZone');
   const W    = zone.clientWidth || 800;
-  const showRSI  = ST.inds.has('rsi');
-  const showMACD = ST.inds.has('macd');
+  const totalH = zone.clientHeight || 360;
+
+  // Short landscape phones cannot fit three stacked canvases. Shed the
+  // sub-panels there (they come back in portrait) instead of letting the MACD
+  // canvas overflow #chartZone and be clipped by the tools strip.
+  // 268 is where price(70) + vol + rsi + macd + captions fit with margin;
+  // at 266 the price canvas is already pinned at its floor and the MACD
+  // canvas slides back under the tools strip.
+  const showRSI  = ST.inds.has('rsi')  && totalH >= 215;
+  const showMACD = ST.inds.has('macd') && totalH >= 268;
 
   // Sub-panel heights adapt dynamically so 100% fits inside #chartZone on all screen sizes
-  const totalH = zone.clientHeight || 360;
   const subH  = totalH < 240 ? 34 : (totalH < 340 ? 44 : 56);
   const rsiH  = showRSI  ? (totalH < 320 ? 48 : 74) : 0;
   const macdH = showMACD ? (totalH < 320 ? 48 : 74) : 0;
-  const lblH  = 15;
-  const pH = Math.max(90,
+  // Sub-panel captions are real layout boxes (~18.5px tall). Using a smaller
+  // constant pushed the MACD canvas ~10px past the bottom of #chartZone, where
+  // the mobile tools strip covered it.
+  const volLblEl = document.getElementById('volLbl');
+  const lblH  = (volLblEl && volLblEl.offsetHeight) || 19;
+  const pH = Math.max(70,
     totalH - subH - lblH
            - (showRSI  ? rsiH  + lblH : 0)
            - (showMACD ? macdH + lblH : 0));
@@ -4346,11 +4358,19 @@ function renderChart(){
   const rsiC  = document.getElementById('rsiCanvas');
   const macdC = document.getElementById('macdCanvas');
 
-  pc.width = W * dpr; pc.height = pH * dpr;
-  pc.style.width = W + 'px'; pc.style.height = pH + 'px';
+  // Re-assigning canvas width/height reallocates its backing store, which is
+  // expensive and happens on every live tick. Only resize when it changed.
+  const sizeCanvas = (cv, cssW, cssH) => {
+    const bw = Math.max(1, Math.round(cssW * dpr));
+    const bh = Math.max(1, Math.round(cssH * dpr));
+    if(cv.width !== bw || cv.height !== bh){ cv.width = bw; cv.height = bh; }
+    cv.style.width  = cssW + 'px';
+    cv.style.height = cssH + 'px';
+  };
 
-  vc.width = W * dpr; vc.height = subH * dpr;
-  vc.style.width = W + 'px'; vc.style.height = subH + 'px';
+  sizeCanvas(pc, W, pH);
+
+  sizeCanvas(vc, W, subH);
   vc.style.display = 'block';
   document.getElementById('volLbl').style.display = 'block';
 
@@ -4359,17 +4379,12 @@ function renderChart(){
   document.getElementById('rsiLbl').style.display  = showRSI  ? 'block' : 'none';
   document.getElementById('macdLbl').style.display = showMACD ? 'block' : 'none';
 
-  if(showRSI) {
-    rsiC.width = W * dpr; rsiC.height = rsiH * dpr;
-    rsiC.style.width = W + 'px'; rsiC.style.height = rsiH + 'px';
-  }
-  if(showMACD){
-    macdC.width = W * dpr; macdC.height = macdH * dpr;
-    macdC.style.width = W + 'px'; macdC.style.height = macdH + 'px';
-  }
+  if(showRSI)  sizeCanvas(rsiC, W, rsiH);
+  if(showMACD) sizeCanvas(macdC, W, macdH);
 
   const ctx = pc.getContext('2d');
-  ctx.scale(dpr, dpr);
+  // setTransform (not scale) keeps the dpr mapping idempotent across frames.
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, pH);
 
   if(!ST.candles.length) return;
@@ -4397,12 +4412,12 @@ function renderChart(){
 
   // ── Horizontal grid + price labels ──
   const isLight = lm || document.documentElement.getAttribute('data-theme') === 'light';
-  const gridCol = isLight ? 'rgba(15,35,68,.12)' : 'rgba(26,45,74,.2)';
-  const vGridCol = isLight ? 'rgba(15,35,68,.07)' : 'rgba(26,45,74,.09)';
-  const axisTxtCol = isLight ? '#334e70' : 'rgba(122,156,192,.65)';
-  const bullCol = isLight ? '#059669' : '#00ff88';
-  const bearCol = isLight ? '#e11d48' : '#ff3366';
-  const accentHex = isLight ? '#0284c7' : '#00d4ff';
+  const gridCol = isLight ? 'rgba(15,35,68,.12)' : 'rgba(36,43,54,.9)';
+  const vGridCol = isLight ? 'rgba(15,35,68,.07)' : 'rgba(36,43,54,.6)';
+  const axisTxtCol = isLight ? '#334e70' : 'rgba(147,160,180,.75)';
+  const bullCol = isLight ? '#059669' : '#3FB950';
+  const bearCol = isLight ? '#e11d48' : '#F05252';
+  const accentHex = isLight ? '#0284c7' : '#7DB0FF';
 
   for(let g=0;g<=5;g++){
     const y = PAD_T + (g/5)*cH;
@@ -4410,7 +4425,7 @@ function renderChart(){
     ctx.strokeStyle=gridCol; ctx.lineWidth=1; ctx.setLineDash([]);
     ctx.beginPath(); ctx.moveTo(PAD_L,y); ctx.lineTo(W-PAD_R,y); ctx.stroke();
     ctx.fillStyle=axisTxtCol;
-    ctx.font='9px Share Tech Mono'; ctx.textAlign='left';
+    ctx.font='9px ui-monospace'; ctx.textAlign='left';
     ctx.fillText('$'+fP(p), W-PAD_R+5, y+3.5);
   }
   // Vertical grid
@@ -4499,7 +4514,7 @@ function renderChart(){
       if (vi >= 0 && vi < vis.length) pts.push([toX(vi), toY(cp/cv)]);
     }
     if(pts.length){
-      ctx.beginPath(); ctx.strokeStyle=isLight?'rgba(5,150,105,.9)':'rgba(0,255,136,.78)'; ctx.lineWidth=1.8; ctx.setLineDash([7,4]);
+      ctx.beginPath(); ctx.strokeStyle=isLight?'rgba(5,150,105,.9)':'rgba(63,185,80,.78)'; ctx.lineWidth=1.8; ctx.setLineDash([7,4]);
       pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -4510,10 +4525,10 @@ function renderChart(){
   if(ST.inds.has('ma'))   activeOverlayLegend.push({ lbl: 'MA20',  col: isLight ? '#b45309' : '#ffc800' });
   if(ST.inds.has('ema'))  activeOverlayLegend.push({ lbl: 'EMA50', col: isLight ? '#be185d' : '#ff64c8' });
   if(ST.inds.has('bb'))   activeOverlayLegend.push({ lbl: 'BB',    col: isLight ? '#0284c7' : '#64c8ff' });
-  if(ST.inds.has('vwap')) activeOverlayLegend.push({ lbl: 'VWAP',  col: isLight ? '#047857' : '#00ff88' });
+  if(ST.inds.has('vwap')) activeOverlayLegend.push({ lbl: 'VWAP',  col: isLight ? '#047857' : '#3FB950' });
   if(activeOverlayLegend.length){
     ctx.save();
-    ctx.font = 'bold 8.5px Share Tech Mono';
+    ctx.font = 'bold 8.5px ui-monospace';
     ctx.textAlign = 'right';
     let lx = W - PAD_R - 6;
     const ly = PAD_T + 10;
@@ -4559,7 +4574,7 @@ function renderChart(){
       ctx.beginPath(); ctx.moveTo(x,toY(c.h)); ctx.lineTo(x,toY(c.l)); ctx.stroke();
       const bodyTop = toY(Math.max(c.o,c.c));
       const bodyH   = Math.max(1.5, Math.abs(toY(c.o)-toY(c.c)));
-      ctx.fillStyle = up ? (isLight ? 'rgba(5,150,105,.9)' : 'rgba(0,255,136,.88)') : (isLight ? 'rgba(225,29,72,.9)' : 'rgba(255,51,102,.88)');
+      ctx.fillStyle = up ? (isLight ? 'rgba(5,150,105,.9)' : 'rgba(63,185,80,.88)') : (isLight ? 'rgba(225,29,72,.9)' : 'rgba(240,82,82,.88)');
       ctx.fillRect(x-bW/2, bodyTop, bW, bodyH);
     }
   }
@@ -4572,25 +4587,23 @@ function renderChart(){
   // ── Live price dashed line + tag ──
   const lc2 = vis[vis.length-1];
   const liveY = toY(lc2.c);
-  ctx.setLineDash([5,4]); ctx.strokeStyle=isLight?'rgba(2,132,199,.55)':'rgba(0,212,255,.45)'; ctx.lineWidth=1;
+  ctx.setLineDash([5,4]); ctx.strokeStyle=isLight?'rgba(2,132,199,.55)':'rgba(125,176,255,.45)'; ctx.lineWidth=1;
   ctx.beginPath(); ctx.moveTo(PAD_L,liveY); ctx.lineTo(W-PAD_R,liveY); ctx.stroke();
   ctx.setLineDash([]);
   // Glowing live tick node at edge of last candle
   ctx.save();
   ctx.fillStyle = accentHex;
-  ctx.shadowColor = isLight ? 'rgba(2,132,199,.6)' : 'rgba(0,212,255,.8)';
-  ctx.shadowBlur = 8;
   ctx.beginPath();
   ctx.arc(toX(vis.length - 1), liveY, 3, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
   // Axis badge
-  ctx.fillStyle=isLight ? '#0284c7' : 'rgba(0,212,255,.95)';
+  ctx.fillStyle=isLight ? '#0284c7' : 'rgba(125,176,255,.95)';
   ctx.beginPath();
   if(ctx.roundRect) ctx.roundRect(W-PAD_R+1,liveY-9,PAD_R-2,18,3);
   else ctx.rect(W-PAD_R+1,liveY-9,PAD_R-2,18);
   ctx.fill();
-  ctx.fillStyle=isLight ? '#ffffff' : '#050810'; ctx.font='bold 9px Share Tech Mono'; ctx.textAlign='center';
+  ctx.fillStyle=isLight ? '#ffffff' : '#050810'; ctx.font='bold 9px ui-monospace'; ctx.textAlign='center';
   ctx.fillText('$'+fP(lc2.c), W-PAD_R+1+(PAD_R-2)/2, liveY+4);
 
   // ── User Drawings ──────────────────────────────────────────────────
@@ -4600,8 +4613,8 @@ function renderChart(){
     const alpha = d === DRW.pending ? 0.65 : 0.85;
     ctx.globalAlpha = alpha;
     ctx.setLineDash([]);
-    ctx.strokeStyle = d.color || '#00d4ff';
-    ctx.fillStyle   = d.color || '#00d4ff';
+    ctx.strokeStyle = d.color || '#7DB0FF';
+    ctx.fillStyle   = d.color || '#7DB0FF';
     ctx.lineWidth   = 1.8;
 
     if(d.type === 'hline' && d.p1 != null){
@@ -4610,7 +4623,7 @@ function renderChart(){
       ctx.strokeStyle = d.color;
       ctx.beginPath(); ctx.moveTo(PAD_L,y); ctx.lineTo(W-PAD_R,y); ctx.stroke();
       // Price label
-      ctx.font='bold 9px Share Tech Mono'; ctx.textAlign='right'; ctx.fillStyle=d.color;
+      ctx.font='bold 9px ui-monospace'; ctx.textAlign='right'; ctx.fillStyle=d.color;
       ctx.fillText('$'+fP(d.p1.price), W-PAD_R-3, y-3);
       // Dot on left
       ctx.beginPath(); ctx.arc(PAD_L+6,y,3,0,Math.PI*2); ctx.fill();
@@ -4641,14 +4654,14 @@ function renderChart(){
       ctx.beginPath(); ctx.arc(x1,y1,3.5,0,Math.PI*2); ctx.fill();
       ctx.beginPath(); ctx.arc(x2,y2,3.5,0,Math.PI*2); ctx.fill();
       // Price labels at both ends
-      ctx.font='bold 9px Share Tech Mono'; ctx.textAlign='left'; ctx.fillStyle=d.color;
+      ctx.font='bold 9px ui-monospace'; ctx.textAlign='left'; ctx.fillStyle=d.color;
       ctx.fillText('$'+fP(d.p1.price), x1+6, y1-4);
       if(d.type==='line') ctx.fillText('$'+fP(d.p2.price), x2+6, y2-4);
       // Show % change between points
       if(d.p1.price && d.p2.price){
         const pct = ((d.p2.price-d.p1.price)/d.p1.price*100).toFixed(2);
         const mid = {x:(x1+x2)/2, y:(y1+y2)/2};
-        ctx.font='bold 9px Share Tech Mono';
+        ctx.font='bold 9px ui-monospace';
         ctx.fillStyle='rgba(0,0,0,.7)';
         ctx.fillRect(mid.x-22, mid.y-12, 44, 14);
         ctx.fillStyle=d.color;
@@ -4676,7 +4689,7 @@ function renderChart(){
       // Price labels top/bottom
       const hiP = d.p1.price > d.p2.price ? d.p1.price : d.p2.price;
       const loP = d.p1.price < d.p2.price ? d.p1.price : d.p2.price;
-      ctx.font='bold 9px Share Tech Mono'; ctx.textAlign='left'; ctx.fillStyle=d.color;
+      ctx.font='bold 9px ui-monospace'; ctx.textAlign='left'; ctx.fillStyle=d.color;
       ctx.fillText('$'+fP(hiP), rx+4, ry+11);
       if(rh2 > 14) ctx.fillText('$'+fP(loP), rx+4, ry+rh2-3);
       // % range
@@ -4693,11 +4706,11 @@ function renderChart(){
       const nx  = candleToX(d.p1.gi, W);
       const ny  = priceToY(d.p1.price, pH);
       ctx.save();
-      ctx.font = 'bold 9px Share Tech Mono';
+      ctx.font = 'bold 9px ui-monospace';
       const tw  = ctx.measureText(d.text).width;
       const bw  = tw + 14, bh = 16;
       const bx  = Math.min(Math.max(nx-bw/2, PAD_L), W-PAD_R-bw);
-      const hxN = (d.color||'#00d4ff').replace('#','');
+      const hxN = (d.color||'#7DB0FF').replace('#','');
       const rN=parseInt(hxN.slice(0,2),16),gN=parseInt(hxN.slice(2,4),16),bN2=parseInt(hxN.slice(4,6),16);
       ctx.fillStyle=`rgba(${rN},${gN},${bN2},.18)`;
       ctx.beginPath();
@@ -4708,7 +4721,7 @@ function renderChart(){
       ctx.beginPath();
       if(ctx.roundRect) ctx.roundRect(bx,ny-bh-4,bw,bh,3); else ctx.rect(bx,ny-bh-4,bw,bh);
       ctx.stroke();
-      ctx.fillStyle=d.color||'#00d4ff'; ctx.textAlign='center';
+      ctx.fillStyle=d.color||'#7DB0FF'; ctx.textAlign='center';
       ctx.fillText(d.text, bx+bw/2, ny-8);
       ctx.strokeStyle=`rgba(${rN},${gN},${bN2},.5)`;
       ctx.lineWidth=1; ctx.setLineDash([3,3]);
@@ -4737,7 +4750,7 @@ function renderChart(){
   const isCompactW2 = W < 520;
   const maxTicks2 = isCompactW2 ? (W < 360 ? 3 : 4) : 7;
   const tStep    = Math.max(1,Math.floor(vis.length/maxTicks2));
-  ctx.fillStyle=axisTxtCol; ctx.font=(isCompactW2?'8px':'9px')+' Share Tech Mono'; ctx.textAlign='center';
+  ctx.fillStyle=axisTxtCol; ctx.font=(isCompactW2?'8px':'9px')+' ui-monospace'; ctx.textAlign='center';
   ctx.setLineDash([]);
   for(let i=0;i<vis.length;i+=tStep){
     const t=new Date(vis[i].t); let lbl;
@@ -4764,7 +4777,7 @@ function renderChart(){
     if(x >= PAD_L && x <= W - PAD_R && y >= PAD_T && y <= pH - PAD_B){
       ctx.save();
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.6)' : 'rgba(0, 229, 255, 0.45)';
+      ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.6)' : 'rgba(125,176,255, 0.45)';
       ctx.lineWidth = 1;
 
       // Horizontal crosshair line
@@ -4788,7 +4801,7 @@ function renderChart(){
       else ctx.rect(W - PAD_R + 1, y - 8, PAD_R - 2, 16);
       ctx.fill();
       ctx.fillStyle = isLight ? '#ffffff' : '#050810';
-      ctx.font = 'bold 8.5px Share Tech Mono';
+      ctx.font = 'bold 8.5px ui-monospace';
       ctx.textAlign = 'center';
       ctx.fillText('$' + fP(hoverPrice), W - PAD_R + 1 + (PAD_R - 2)/2, y + 3.5);
 
@@ -4800,7 +4813,7 @@ function renderChart(){
         const dateTag = (dt.getMonth()+1) + '/' + dt.getDate() + ' ' + String(dt.getHours()).padStart(2,'0') + ':' + String(dt.getMinutes()).padStart(2,'0');
         const badgeW = 76;
         ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.96)' : 'rgba(10, 18, 32, 0.95)';
-        ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.8)' : 'rgba(0, 229, 255, 0.6)';
+        ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.8)' : 'rgba(125,176,255, 0.6)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         if(ctx.roundRect) ctx.roundRect(x - badgeW/2, pH - 18, badgeW, 16, 3);
@@ -4808,7 +4821,7 @@ function renderChart(){
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = accentHex;
-        ctx.font = '8px Share Tech Mono';
+        ctx.font = '8px ui-monospace';
         ctx.textAlign = 'center';
         ctx.fillText(dateTag, x, pH - 6.5);
       }
@@ -4818,39 +4831,37 @@ function renderChart(){
 
   // ── Volume sub-chart ──
   const vctx = vc.getContext('2d');
-  vctx.setTransform(1, 0, 0, 1, 0, 0);
-  vctx.scale(dpr, dpr);
+  vctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   vctx.clearRect(0,0,W,subH);
   const maxVol = Math.max(...vis.map(c=>c.v||0),1);
   const vbW    = Math.max(1,Math.min(cw*0.72,14));
   for(let i=0;i<vis.length;i++){
     const c=vis[i], x=toX(i), vh=((c.v||0)/maxVol)*(subH-12);
-    vctx.fillStyle=c.c>=c.o?(isLight?'rgba(5,150,105,.38)':'rgba(0,255,136,.35)'):(isLight?'rgba(225,29,72,.38)':'rgba(255,51,102,.35)');
+    vctx.fillStyle=c.c>=c.o?(isLight?'rgba(5,150,105,.38)':'rgba(63,185,80,.35)'):(isLight?'rgba(225,29,72,.38)':'rgba(240,82,82,.35)');
     vctx.fillRect(x-vbW/2, subH-10-vh, vbW, vh);
   }
-  vctx.fillStyle=axisTxtCol; vctx.font='8px Share Tech Mono'; vctx.textAlign='left';
+  vctx.fillStyle=axisTxtCol; vctx.font='8px ui-monospace'; vctx.textAlign='left';
   vctx.fillText('VOL  Max: '+fL(maxVol), 6, 10);
 
   // ── RSI sub-chart ──
   if(showRSI){
     const rctx  = rsiC.getContext('2d');
-    rctx.setTransform(1, 0, 0, 1, 0, 0);
-    rctx.scale(dpr, dpr);
+    rctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     rctx.clearRect(0,0,W,rsiH);
     const rVals = calcRSI(ST.candles,14);
     const rv    = rVals.slice(Math.max(0,s), Math.min(rVals.length,s+r));
     const iH    = rsiH-14;
     const toRY  = v => 4+(1-(v/100))*iH;
     // Background zones
-    rctx.fillStyle=isLight?'rgba(225,29,72,.08)':'rgba(255,51,102,.07)'; rctx.fillRect(0,toRY(70),W,toRY(100)-toRY(70));
-    rctx.fillStyle=isLight?'rgba(5,150,105,.08)':'rgba(0,255,136,.07)';  rctx.fillRect(0,toRY(30),W,toRY(0)-toRY(30));
+    rctx.fillStyle=isLight?'rgba(225,29,72,.08)':'rgba(240,82,82,.07)'; rctx.fillRect(0,toRY(70),W,toRY(100)-toRY(70));
+    rctx.fillStyle=isLight?'rgba(5,150,105,.08)':'rgba(63,185,80,.07)';  rctx.fillRect(0,toRY(30),W,toRY(0)-toRY(30));
     // Level lines
     for(const lv of [30,50,70]){
       rctx.strokeStyle=lv===50?(isLight?'rgba(15,35,68,.18)':'rgba(122,156,192,.18)'):(isLight?'rgba(15,35,68,.32)':'rgba(122,156,192,.35)');
       rctx.lineWidth=.8; rctx.setLineDash(lv===50?[4,4]:[]);
       rctx.beginPath(); rctx.moveTo(0,toRY(lv)); rctx.lineTo(W,toRY(lv)); rctx.stroke();
       rctx.setLineDash([]);
-      rctx.fillStyle=axisTxtCol; rctx.font='8px Share Tech Mono'; rctx.textAlign='left';
+      rctx.fillStyle=axisTxtCol; rctx.font='8px ui-monospace'; rctx.textAlign='left';
       rctx.fillText(lv,3,toRY(lv)-2);
     }
     // RSI line
@@ -4859,18 +4870,18 @@ function renderChart(){
       for(let i=1;i<rv.length;i++){
         if(rv[i]==null) continue;
         rctx.beginPath(); rctx.moveTo(toX(i-1),toRY(rv[i-1]??50)); rctx.lineTo(toX(i),toRY(rv[i]));
-        rctx.strokeStyle=rv[i]>70?(isLight?'rgba(225,29,72,.95)':'rgba(255,51,102,.9)'):rv[i]<30?(isLight?'rgba(5,150,105,.95)':'rgba(0,255,136,.9)'):(isLight?'rgba(217,119,6,.95)':'rgba(255,150,0,.85)');
+        rctx.strokeStyle=rv[i]>70?(isLight?'rgba(225,29,72,.95)':'rgba(240,82,82,.9)'):rv[i]<30?(isLight?'rgba(5,150,105,.95)':'rgba(63,185,80,.9)'):(isLight?'rgba(217,119,6,.95)':'rgba(255,150,0,.85)');
         rctx.stroke();
       }
       const cur=rv[rv.length-1];
       if(cur!=null){
         const by=toRY(cur);
-        const bc=cur>70?(isLight?'rgba(225,29,72,.95)':'rgba(255,51,102,.9)'):cur<30?(isLight?'rgba(5,150,105,.95)':'rgba(0,255,136,.9)'):(isLight?'rgba(217,119,6,.95)':'rgba(255,150,0,.9)');
+        const bc=cur>70?(isLight?'rgba(225,29,72,.95)':'rgba(240,82,82,.9)'):cur<30?(isLight?'rgba(5,150,105,.95)':'rgba(63,185,80,.9)'):(isLight?'rgba(217,119,6,.95)':'rgba(255,150,0,.9)');
         rctx.fillStyle=bc;
         rctx.beginPath();
         if(rctx.roundRect) rctx.roundRect(W-PAD_R+1,by-8,PAD_R-2,16,3); else rctx.rect(W-PAD_R+1,by-8,PAD_R-2,16);
         rctx.fill();
-        rctx.fillStyle=isLight?'#ffffff':'#050810'; rctx.font='bold 9px Share Tech Mono'; rctx.textAlign='center';
+        rctx.fillStyle=isLight?'#ffffff':'#050810'; rctx.font='bold 9px ui-monospace'; rctx.textAlign='center';
         rctx.fillText(cur.toFixed(1), W-PAD_R+1+(PAD_R-2)/2, by+4);
       }
     }
@@ -4879,8 +4890,7 @@ function renderChart(){
   // ── MACD sub-chart ──
   if(showMACD){
     const mctx = macdC.getContext('2d');
-    mctx.setTransform(1, 0, 0, 1, 0, 0);
-    mctx.scale(dpr, dpr);
+    mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     mctx.clearRect(0,0,W,macdH);
     const {ml,sig,hist} = calcMACD(ST.candles,12,26,9);
     const mV = ml.slice(Math.max(0,s),Math.min(ml.length,s+r));
@@ -4899,7 +4909,7 @@ function renderChart(){
     for(let i=0;i<hV.length;i++){
       if(hV[i]==null)continue;
       const x=toX(i),zy=toMY(0),hy=toMY(hV[i]),bh=Math.abs(zy-hy);
-      mctx.fillStyle=hV[i]>=0?(isLight?'rgba(5,150,105,.45)':'rgba(0,255,136,.42)'):(isLight?'rgba(225,29,72,.45)':'rgba(255,51,102,.42)');
+      mctx.fillStyle=hV[i]>=0?(isLight?'rgba(5,150,105,.45)':'rgba(63,185,80,.42)'):(isLight?'rgba(225,29,72,.45)':'rgba(240,82,82,.42)');
       mctx.fillRect(x-hbW/2,Math.min(zy,hy),hbW,bh);
     }
     // MACD line
@@ -4909,7 +4919,7 @@ function renderChart(){
     mctx.beginPath(); mctx.strokeStyle=isLight?'rgba(217,119,6,.95)':'rgba(255,150,0,.9)'; mctx.lineWidth=1.4; mctx.setLineDash([]);
     s0=false; for(let i=0;i<sV.length;i++){if(sV[i]==null)continue; s0?mctx.lineTo(toX(i),toMY(sV[i])):mctx.moveTo(toX(i),toMY(sV[i])); s0=true;} mctx.stroke();
     // Labels
-    mctx.fillStyle=isLight?'#6d28d9':'rgba(150,100,255,.8)'; mctx.font='8px Share Tech Mono'; mctx.textAlign='left'; mctx.fillText('MACD',5,11);
+    mctx.fillStyle=isLight?'#6d28d9':'rgba(150,100,255,.8)'; mctx.font='8px ui-monospace'; mctx.textAlign='left'; mctx.fillText('MACD',5,11);
     mctx.fillStyle=isLight?'#b45309':'rgba(255,150,0,.8)'; mctx.fillText('Signal',38,11);
   }
 }
@@ -4962,7 +4972,7 @@ async function loadFearGreed(){
     const dateStr = date.toLocaleDateString('en-US',{month:'short',day:'numeric'});
 
     // Color based on score
-    const col = score<=25?'#ff3366':score<=45?'#ff9600':score<=55?'#ffc800':score<=75?'#a8e063':'#00ff88';
+    const col = score<=25?'#F05252':score<=45?'#ff9600':score<=55?'#ffc800':score<=75?'#a8e063':'#3FB950';
     _lastFG = { score, col };
 
     // Update text elements
@@ -5016,11 +5026,11 @@ function drawFGGauge(score, needleCol){
   const cx=W/2, cy=H-14, R=62, arcW=10;
   // ── Draw colored zone segments ──
   const zones=[
-    {from:0,   to:25,  col:isLight?'#e11d48':'#ff3366'},   // Extreme Fear
+    {from:0,   to:25,  col:isLight?'#e11d48':'#F05252'},   // Extreme Fear
     {from:25,  to:47,  col:isLight?'#ea580c':'#ff9600'},   // Fear
     {from:47,  to:53,  col:isLight?'#d97706':'#ffc800'},   // Neutral
     {from:53,  to:75,  col:isLight?'#65a30d':'#a8e063'},   // Greed
-    {from:75,  to:100, col:isLight?'#059669':'#00ff88'},   // Extreme Greed
+    {from:75,  to:100, col:isLight?'#059669':'#3FB950'},   // Extreme Greed
   ];
   // Background track
   ctx.beginPath();
@@ -5054,7 +5064,7 @@ function drawFGGauge(score, needleCol){
     // Labels
     const lx = cx + (R+arcW/2+10)*Math.cos(ang);
     const ly = cy + (R+arcW/2+10)*Math.sin(ang);
-    ctx.fillStyle=isLight?'#475569':'rgba(122,156,192,.6)'; ctx.font=`bold ${v===50?8:7}px Share Tech Mono`;
+    ctx.fillStyle=isLight?'#475569':'rgba(122,156,192,.6)'; ctx.font=`bold ${v===50?8:7}px ui-monospace`;
     ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillText(v, lx, ly);
   });
@@ -5066,11 +5076,8 @@ function drawFGGauge(score, needleCol){
   const ny = cy + needleLen * Math.sin(needleAngle);
   const drawCol = isLight ? (score<=25?'#e11d48':score<=45?'#ea580c':score<=55?'#d97706':score<=75?'#65a30d':'#059669') : needleCol;
 
-  ctx.shadowColor = drawCol;
-  ctx.shadowBlur  = isLight ? 4 : 8;
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(nx, ny);
   ctx.strokeStyle = isLight ? '#0f172a' : '#fff'; ctx.lineWidth=2.5; ctx.lineCap='round'; ctx.stroke();
-  ctx.shadowBlur  = 0;
 
   // Needle base dot
   ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI*2);
@@ -5079,7 +5086,7 @@ function drawFGGauge(score, needleCol){
   ctx.fillStyle=drawCol; ctx.fill();
 
   // ── Score text in gauge ──
-  ctx.fillStyle=drawCol; ctx.font='bold 11px Orbitron, Share Tech Mono';
+  ctx.fillStyle=drawCol; ctx.font='bold 11px system-ui, ui-monospace';
   ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.fillText(score, cx, cy-22);
 }
@@ -5262,11 +5269,11 @@ function drawMiniChart(tf, data){
 
   const isLight = lm || document.documentElement.getAttribute('data-theme') === 'light';
   const up = prices[prices.length-1] >= prices[0];
-  const col= up ? (isLight?'#059669':'#00ff88') : (isLight?'#e11d48':'#ff3366');
+  const col= up ? (isLight?'#059669':'#3FB950') : (isLight?'#e11d48':'#F05252');
 
   // Fill
   const grad = ctx.createLinearGradient(0,0,0,H);
-  grad.addColorStop(0,   up?(isLight?'rgba(5,150,105,.22)':'rgba(0,255,136,.25)'):(isLight?'rgba(225,29,72,.22)':'rgba(255,51,102,.25)'));
+  grad.addColorStop(0,   up?(isLight?'rgba(5,150,105,.22)':'rgba(63,185,80,.25)'):(isLight?'rgba(225,29,72,.22)':'rgba(240,82,82,.25)'));
   grad.addColorStop(1,   'rgba(0,0,0,0)');
   ctx.beginPath();
   ctx.moveTo(toX(0), toY(prices[0]));
@@ -5387,7 +5394,7 @@ function detectPatterns(candles, opts){
       const target = Math.max(loAll * 0.25, Math.min(curPrice * 0.95, cur20 * 0.92));
       if(!isInvalidatedAfter(idx, 'bearish', stop)){
         patterns.push({
-          type: 'Death Cross', idx, color: '#ff3366', pos: 'below', emoji: '💀', bias: 'bearish',
+          type: 'Death Cross', idx, color: '#F05252', pos: 'below', emoji: '💀', bias: 'bearish',
           crossPrice: cur20, target, stop, winRate: '69%', confidence: 80, confirmed: true,
           desc: '20-MA crossed below 50-MA · bearish trend shift'
         });
@@ -5453,7 +5460,7 @@ function detectPatterns(candles, opts){
           p1: { idx: p1.i, val: p1.l },
           mid: { idx: midMaxIdx, val: midMax },
           p2: { idx: p2.i, val: p2.l },
-          neckline: midMax, color: '#00ff88', pos: 'below', emoji: '🏔',
+          neckline: midMax, color: '#3FB950', pos: 'below', emoji: '🏔',
           target, stop, winRate: '78%', confidence: conf, confirmed,
           desc: confirmed
             ? 'Neckline broken upward · W-bottom breakout active'
@@ -5497,7 +5504,7 @@ function detectPatterns(candles, opts){
           p1: { idx: p1.i, val: p1.h },
           mid: { idx: midMinIdx, val: midMin },
           p2: { idx: p2.i, val: p2.h },
-          neckline: midMin, color: '#ff3366', pos: 'above', emoji: '⛰',
+          neckline: midMin, color: '#F05252', pos: 'above', emoji: '⛰',
           target, stop, winRate: '75%', confidence: conf, confirmed,
           desc: confirmed
             ? 'Neckline breached · M-top breakdown active'
@@ -5529,7 +5536,7 @@ function detectPatterns(candles, opts){
           const stop = minCons * 0.985;
           if(!isInvalidatedAfter(endIdx, 'bullish', stop)){
             patterns.push({
-              type: 'Bull Flag', idx: endIdx, color: '#00d4ff', pos: 'above', emoji: '🚩', bias: 'bullish',
+              type: 'Bull Flag', idx: endIdx, color: '#7DB0FF', pos: 'above', emoji: '🚩', bias: 'bullish',
               pole: { startIdx: i - poleLen, startVal: baseC, endIdx: i, endVal: candles[i].c },
               channel: { startIdx: i, endIdx, upper: maxCons, lower: minCons },
               target: maxCons + poleH, stop, winRate: '74%', confidence: 84,
@@ -5552,7 +5559,7 @@ function detectPatterns(candles, opts){
           const stop = maxCons * 1.015;
           if(!isInvalidatedAfter(endIdx, 'bearish', stop)){
             patterns.push({
-              type: 'Bear Flag', idx: endIdx, color: '#ff3366', pos: 'below', emoji: '🏴', bias: 'bearish',
+              type: 'Bear Flag', idx: endIdx, color: '#F05252', pos: 'below', emoji: '🏴', bias: 'bearish',
               pole: { startIdx: i - poleLen, startVal: baseC, endIdx: i, endVal: candles[i].c },
               channel: { startIdx: i, endIdx, upper: maxCons, lower: minCons },
               target: Math.max(loAll * 0.25, minCons - poleH), stop, winRate: '71%', confidence: 82,
@@ -5640,9 +5647,22 @@ function detectPatterns(candles, opts){
 }
 
 function renderPatterns(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
+  // The scanner is opt-in. When it is off there is no overlay to draw and no
+  // banner to update, so skip the expensive full-history pattern detection
+  // that would otherwise run on every live repaint.
+  if(!ST.showPatterns){
+    window._latestActivePattern = null;
+    const offBtn = document.getElementById('patTradeBtn');
+    if(offBtn && offBtn.style.display !== 'none') offBtn.style.display = 'none';
+    return;
+  }
   const s = ST.zoom.s;
   const r = ST.zoom.r;
-  const { patterns, confluence } = detectPatterns(ST.candles, { visStart: s, visEnd: s + r - 1 });
+  // Never infer patterns from synthesised placeholder candles.
+  const isSyntheticPreview = ST.chartSource === 'Est. Preview';
+  const { patterns, confluence } = isSyntheticPreview
+    ? { patterns: [], confluence: { score: 50, signal: 'NO LIVE DATA', badgeText: 'NO LIVE DATA', sigClass: 'neutral' } }
+    : detectPatterns(ST.candles, { visStart: s, visEnd: s + r - 1 });
 
   const banner = document.getElementById('patternBanner');
   const active = patterns.length ? patterns[patterns.length - 1] : null;
@@ -5705,6 +5725,17 @@ function renderPatterns(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
         ratEl.textContent = active.desc || 'Confirmed swing structure';
         ratEl.title = active.desc || '';
       }
+    } else if(isSyntheticPreview){
+      if(nameEl){
+        nameEl.className = 'pat-tag bearish';
+        nameEl.textContent = '⚠ NO LIVE CANDLES';
+      }
+      if(confEl) confEl.textContent = 'Preview data';
+      if(targEl){
+        targEl.textContent = 'Target: —';
+        targEl.title = '';
+      }
+      if(ratEl) ratEl.textContent = 'Live candles unavailable for this token — pattern detection is paused so estimated data is never read as a setup.';
     } else {
       if(nameEl){
         nameEl.className = 'pat-tag bullish';
@@ -5736,10 +5767,10 @@ function renderPatterns(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
   if(plotBot - plotTop < 48 || plotRight - plotLeft < 80) return;
 
   const palette = {
-    bull: isLight ? '#047857' : '#00ff88',
-    bear: isLight ? '#be123c' : '#ff3366',
+    bull: isLight ? '#047857' : '#3FB950',
+    bear: isLight ? '#be123c' : '#F05252',
     neck: isLight ? '#b45309' : '#ffc800',
-    flag: isLight ? '#0369a1' : '#00d4ff',
+    flag: isLight ? '#0369a1' : '#7DB0FF',
     dotCore: isLight ? '#ffffff' : '#050810',
     pillBg: isLight ? 'rgba(255,255,255,0.95)' : 'rgba(7,12,22,0.93)',
     pillInk: isLight ? '#0f1b2d' : '#e6f1ff'
@@ -5780,7 +5811,7 @@ function renderPatterns(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
   );
 
   const drawTag = (text, anchorX, anchorY, borderCol, opts = {}) => {
-    const font = opts.font || (isCompact ? 'bold 8.5px "Share Tech Mono", monospace' : 'bold 9.5px "Share Tech Mono", monospace');
+    const font = opts.font || (isCompact ? 'bold 8.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' : 'bold 9.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace');
     const h = opts.h || (isCompact ? 16 : 18);
     const padX = opts.padX || 6;
     const extraL = opts.stripe ? 4 : 0;
@@ -6004,10 +6035,6 @@ function renderPatterns(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
     ctx.strokeStyle = col;
     ctx.lineWidth = 2.3;
     ctx.lineJoin = 'round';
-    if(!isLight){
-      ctx.shadowColor = `rgba(${r2},${g2},${b2},0.55)`;
-      ctx.shadowBlur = 8;
-    }
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(xM, yM);
@@ -6112,10 +6139,6 @@ function renderPatterns(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
     // Flagpole line
     ctx.strokeStyle = col;
     ctx.lineWidth = 2.4;
-    if(!isLight){
-      ctx.shadowColor = `rgba(${r2},${g2},${b2},0.55)`;
-      ctx.shadowBlur = 8;
-    }
     ctx.beginPath();
     ctx.moveTo(xPoleS, yPoleS);
     ctx.lineTo(xPoleE, yPoleE);
@@ -6711,7 +6734,7 @@ function updateSimUI(){
           <div style="display:flex;flex-direction:column;gap:1px;">
             <div style="display:flex;align-items:center;gap:6px;">
               <span class="pt-pos-info" style="font-size:.65rem;color:var(--text3);">${escHtml(pos.symbol)} @ $${fP(pos.entryPrice)}</span>
-              <span class="pt-pos-now" style="font-size:.65rem;color:#00d4ff;font-weight:700;">NOW: $${fP(curPrice)}</span>
+              <span class="pt-pos-now" style="font-size:.65rem;color:#7DB0FF;font-weight:700;">NOW: $${fP(curPrice)}</span>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
               <span class="pt-pnl ${isProfit ? 'pos' : 'neg'}">${fPnL(pnlUSD, pnlPct)}</span>
@@ -6832,7 +6855,7 @@ function renderSimOverlay(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
       : ((pos.entryPrice - lastC.c) / pos.entryPrice) * 100;
     const pnlUSD = (pnlPct / 100) * pos.amountUSD;
     const isPos = pnlUSD >= 0;
-    const col = pos.side === 'long' ? '#00ff88' : '#ff3366';
+    const col = pos.side === 'long' ? '#3FB950' : '#F05252';
 
     ctx.save();
     ctx.strokeStyle = col;
@@ -6845,12 +6868,12 @@ function renderSimOverlay(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
     ctx.setLineDash([]);
 
     const tag = `${pos.side === 'long' ? '🟢 LONG' : '🔴 SHORT'} $${fP(pos.entryPrice)} | ${isPos ? '+' : ''}${pnlPct.toFixed(1)}%`;
-    ctx.font = 'bold 9px Share Tech Mono';
+    ctx.font = 'bold 9px ui-monospace';
     const tw = ctx.measureText(tag).width;
     const bw = tw + 14, bh = 18;
     const bx = W - PAD_R - bw - 4 - (idx * 14);
 
-    ctx.fillStyle = pos.side === 'long' ? 'rgba(0,255,136,.22)' : 'rgba(255,51,102,.22)';
+    ctx.fillStyle = pos.side === 'long' ? 'rgba(63,185,80,.22)' : 'rgba(240,82,82,.22)';
     ctx.beginPath();
     if(ctx.roundRect) ctx.roundRect(bx, y - bh/2, bw, bh, 3);
     else ctx.rect(bx, y - bh/2, bw, bh);
@@ -6881,7 +6904,7 @@ function renderSimOverlay(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
       ctx.stroke();
       ctx.setLineDash([]);
       const lt = `${label} $${fP(lvlPrice)}`;
-      ctx.font = 'bold 8.5px Share Tech Mono';
+      ctx.font = 'bold 8.5px ui-monospace';
       const ltw = ctx.measureText(lt).width + 10;
       const lbx = PAD_L + 6;
       ctx.fillStyle = (lm || document.documentElement.getAttribute('data-theme') === 'light') ? 'rgba(255,255,255,.92)' : 'rgba(6,10,20,.88)';
@@ -6894,8 +6917,8 @@ function renderSimOverlay(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
       ctx.fillText(lt, lbx + 5, ly + 2.5);
     };
     const isLt = (lm || document.documentElement.getAttribute('data-theme') === 'light');
-    drawLimitLine(pos.tpPrice, '🎯 TP', isLt ? '#059669' : '#00ff88');
-    drawLimitLine(pos.slPrice, '🛑 SL', isLt ? '#e11d48' : '#ff3366');
+    drawLimitLine(pos.tpPrice, '🎯 TP', isLt ? '#059669' : '#3FB950');
+    drawLimitLine(pos.slPrice, '🛑 SL', isLt ? '#e11d48' : '#F05252');
     ctx.restore();
   });
 }
@@ -7010,7 +7033,7 @@ function drawPnLCard(canvas, trade){
   ctx.fillRect(0, 0, W, H);
 
   // Isometric cyber grid
-  ctx.strokeStyle = 'rgba(0, 212, 255, 0.06)';
+  ctx.strokeStyle = 'rgba(125,176,255, 0.06)';
   ctx.lineWidth = 1;
   const gridSize = 40;
   for(let x = 0; x < W; x += gridSize){
@@ -7021,13 +7044,13 @@ function drawPnLCard(canvas, trade){
   }
 
   // Glowing borders
-  ctx.strokeStyle = 'rgba(0, 212, 255, 0.4)';
+  ctx.strokeStyle = 'rgba(125,176,255, 0.4)';
   ctx.lineWidth = 3;
   ctx.strokeRect(18, 18, W - 36, H - 36);
 
   // Corner tech ticks
   const drawCorner = (x, y, dx, dy) => {
-    ctx.strokeStyle = '#00d4ff';
+    ctx.strokeStyle = '#7DB0FF';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(x, y + dy * 24);
@@ -7042,27 +7065,27 @@ function drawPnLCard(canvas, trade){
 
   // Header branding
   ctx.fillStyle = '#7a9cc0';
-  ctx.font = '700 24px Orbitron, sans-serif';
+  ctx.font = '700 24px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('⚡ TOKEN-TOKENS TERMINAL', 60, 75);
 
-  ctx.fillStyle = '#00d4ff';
-  ctx.font = '600 16px "Share Tech Mono", monospace';
+  ctx.fillStyle = '#7DB0FF';
+  ctx.font = '600 16px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
   ctx.textAlign = 'right';
   ctx.fillText('BY HATTYHATS · CYBER TRADER SIM', W - 60, 75);
 
   // Coin info (clean left header)
   const sym = (trade.symbol || 'BTC').toUpperCase();
   ctx.fillStyle = '#e0eeff';
-  ctx.font = '900 48px Orbitron, sans-serif';
+  ctx.font = '900 48px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText(sym + ' / USD', 60, 160);
 
   // Dedicated Trade Direction Badge in Top-Right (No overlap with coin symbol)
   const isLong = trade.side === 'long';
   const badgeText = isLong ? '▲ LONG' : '▼ SHORT';
-  const badgeColor = isLong ? '#00ff88' : '#ff3366';
-  const badgeBg = isLong ? 'rgba(0,255,136,.14)' : 'rgba(255,51,102,.14)';
+  const badgeColor = isLong ? '#3FB950' : '#F05252';
+  const badgeBg = isLong ? 'rgba(63,185,80,.14)' : 'rgba(240,82,82,.14)';
   const badgeW = 160, badgeH = 44;
   const badgeX = W - 60 - badgeW, badgeY = 120;
 
@@ -7081,7 +7104,7 @@ function drawPnLCard(canvas, trade){
   ctx.stroke();
 
   ctx.fillStyle = badgeColor;
-  ctx.font = '700 18px Orbitron, sans-serif';
+  ctx.font = '700 18px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(badgeText + ' POSITION', badgeX + badgeW / 2, badgeY + badgeH / 2);
@@ -7089,15 +7112,13 @@ function drawPnLCard(canvas, trade){
 
   // Main PnL Percentage (Massive Glowing)
   const isProfit = (trade.pnlPct || 0) >= 0;
-  const pnlColor = isProfit ? '#00ff88' : '#ff3366';
+  const pnlColor = isProfit ? '#3FB950' : '#F05252';
   const pnlSign = isProfit ? '+' : '';
   const pnlStr = pnlSign + (trade.pnlPct || 0).toFixed(2) + '%';
 
   ctx.save();
-  ctx.shadowColor = isProfit ? 'rgba(0, 255, 136, 0.7)' : 'rgba(255, 51, 102, 0.7)';
-  ctx.shadowBlur = 30;
   ctx.fillStyle = pnlColor;
-  ctx.font = '900 100px Orbitron, sans-serif';
+  ctx.font = '900 100px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText(pnlStr, 60, 305);
   ctx.restore();
@@ -7130,12 +7151,12 @@ function drawPnLCard(canvas, trade){
   metrics.forEach((m, i) => {
     const mx = cardX + i * colW + 24;
     ctx.fillStyle = '#7a9cc0';
-    ctx.font = '600 15px "Share Tech Mono", monospace';
+    ctx.font = '600 15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
     ctx.textAlign = 'left';
     ctx.fillText(m.label, mx, cardY + 55);
 
     ctx.fillStyle = m.color || '#e0eeff';
-    ctx.font = m.val.length > 15 ? '700 18px "Share Tech Mono", monospace' : (m.val.length > 12 ? '700 21px "Share Tech Mono", monospace' : '700 26px "Share Tech Mono", monospace');
+    ctx.font = m.val.length > 15 ? '700 18px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' : (m.val.length > 12 ? '700 21px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' : '700 26px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace');
     ctx.fillText(m.val, mx, cardY + 115);
   });
 
@@ -7143,11 +7164,11 @@ function drawPnLCard(canvas, trade){
   const now = new Date();
   const dateStr = now.toUTCString().replace('GMT', 'UTC');
   ctx.fillStyle = '#3a5a80';
-  ctx.font = '500 15px "Share Tech Mono", monospace';
+  ctx.font = '500 15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
   ctx.textAlign = 'left';
   ctx.fillText('📅 ' + dateStr + ' · Real-Time Crypto Intelligence Terminal', 60, H - 45);
 
-  ctx.fillStyle = '#00d4ff';
+  ctx.fillStyle = '#7DB0FF';
   ctx.textAlign = 'right';
   ctx.fillText('🔗 https://token-tokens.org/', W - 60, H - 45);
 }
@@ -7248,8 +7269,8 @@ function renderFibDrawing(ctx, d, vis, toX, priceToYfn, W, PAD_L, PAD_R, pH){
   if(!d.p1 || !d.p2) return;
   const FIB_LEVELS = [
     {r:0,     label:'0%',     col:'rgba(150,100,255,.7)'},
-    {r:0.236, label:'23.6%',  col:'rgba(0,212,255,.7)'},
-    {r:0.382, label:'38.2%',  col:'rgba(0,255,136,.8)'},
+    {r:0.236, label:'23.6%',  col:'rgba(125,176,255,.7)'},
+    {r:0.382, label:'38.2%',  col:'rgba(63,185,80,.8)'},
     {r:0.5,   label:'50%',    col:'rgba(255,200,0,.8)'},
     {r:0.618, label:'61.8%',  col:'rgba(255,150,0,.85)'},
     {r:0.786, label:'78.6%',  col:'rgba(255,80,80,.8)'},
@@ -7266,7 +7287,7 @@ function renderFibDrawing(ctx, d, vis, toX, priceToYfn, W, PAD_L, PAD_R, pH){
     ctx.save();
     ctx.fillStyle = d.color || 'rgba(150,100,255,.95)';
     ctx.beginPath(); ctx.arc(x1, y1, 4, 0, Math.PI*2); ctx.fill();
-    ctx.font = 'bold 9px Share Tech Mono';
+    ctx.font = 'bold 9px ui-monospace';
     ctx.textAlign = 'left';
     ctx.fillText('$' + fP(d.p1.price), x1 + 6, y1 - 4);
     ctx.restore();
@@ -7276,7 +7297,7 @@ function renderFibDrawing(ctx, d, vis, toX, priceToYfn, W, PAD_L, PAD_R, pH){
   const xR  = Math.max(x1, x2, W-PAD_R);
 
   ctx.save();
-  ctx.font = 'bold 9px Share Tech Mono';
+  ctx.font = 'bold 9px ui-monospace';
 
   for(const lv of FIB_LEVELS){
     const price = hiP - lv.r * range;
@@ -7608,7 +7629,7 @@ function renderAlerts(){
       <span class="alert-item-dir ${a.dir==='above'?'above':'below'}">${a.dir==='above'?'↑':'↓'}</span>
       <span class="alert-item-sym">${escHtml(a.symbol)}</span>
       <span class="alert-item-price">$${fP(a.price)}</span>
-      <span style="flex:1;font-family:'Share Tech Mono',monospace;font-size:.63rem;color:var(--text3);">${escHtml(a.name||'')}</span>
+      <span style="flex:1;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.63rem;color:var(--text3);">${escHtml(a.name||'')}</span>
       <span class="alert-item-status ${a.triggered?'hit':'active'}">${a.triggered?'✓ TRIGGERED':'ACTIVE'}</span>
       <button class="alert-del" onclick="deleteAlert(${Number(a.id)||0})" title="Remove alert">✕</button>
     </div>
@@ -8468,12 +8489,11 @@ function drawTMMarker(candleIdx){
   ctx.setTransform(1,0,0,1,0,0);
   ctx.scale(dpr,dpr);
   // Glowing vertical line
-  ctx.shadowColor='rgba(123,47,255,.8)';ctx.shadowBlur=8;
   ctx.strokeStyle='rgba(123,47,255,.9)';ctx.lineWidth=2;ctx.setLineDash([6,4]);
   ctx.beginPath();ctx.moveTo(x,12);ctx.lineTo(x,pH-20);ctx.stroke();
-  ctx.setLineDash([]);ctx.shadowBlur=0;
+  ctx.setLineDash([]);
   // Label pill
-  ctx.font='bold 8px Share Tech Mono';
+  ctx.font='bold 8px ui-monospace';
   const label='⏳ TIME MACHINE';const lw=ctx.measureText(label).width+16;
   const bx=Math.max(pL,Math.min(W-pR-lw,x-lw/2));
   ctx.fillStyle='rgba(123,47,255,.92)';
@@ -8491,7 +8511,7 @@ function escapeHTML(s){return escHtml(s);}
 function escJs(s){return String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;').replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/\r|\n/g,' ');}
 function safeUrl(u){const s=String(u||'').trim();if(!s)return'';if(/^https?:\/\//i.test(s)||s.startsWith('./')||s.startsWith('/'))return s;return'';}
 function esc(s){return escJs(s);}
-function rc(s){const cols=['#f7931a','#627eea','#9945ff','#0033ad','#c2a633','#00d4ff','#ff6b35','#00ff88','#e84142','#26a17b','#2775ca','#f0b90b'];let h=0;for(let i=0;i<(s||'').length;i++)h=(h*31+s.charCodeAt(i))%cols.length;return cols[h];}
+function rc(s){const cols=['#f7931a','#627eea','#9945ff','#0033ad','#c2a633','#7DB0FF','#ff6b35','#3FB950','#e84142','#26a17b','#2775ca','#f0b90b'];let h=0;for(let i=0;i<(s||'').length;i++)h=(h*31+s.charCodeAt(i))%cols.length;return cols[h];}
 
 
 /* ══════════════════ LEARN SECTION HELPERS ══════════════════ */
@@ -8623,28 +8643,11 @@ function ck(li){li.classList.toggle('done');li.querySelector('.ck').textContent=
 let lm=false;
 function toggleTheme(skipSave = false){
   lm=!lm;
-  const v=(k,d,l)=>document.documentElement.style.setProperty(k,lm?l:d);
-  v('--bg','#050810','#f0f4fa');
-  v('--bg2','#0a1020','#e6edf7');
-  v('--surface','#0d1628','#ffffff');
-  v('--surface2','#121f38','#edf2fa');
-  v('--border','#1a2d4a','#c2d0e4');
-  v('--text','#e0eeff','#0f1b2d');
-  v('--text2','#7a9cc0','#385070');
-  v('--text3','#3a5a80','#647d9e');
-  v('--accent','#00d4ff','#0284c7');
-  v('--accent2','#00ff88','#059669');
-  v('--accent3','#ff6b35','#ea580c');
-  v('--green','#00ff88','#059669');
-  v('--red','#ff3366','#e11d48');
-  v('--yellow','#ffc800','#d97706');
-  v('--orange','#ff9600','#ea580c');
-  v('--purple','#9664ff','#7c3aed');
-  v('--pink','#ec4899','#db2777');
-  v('--cyan','#00e5ff','#0284c7');
+  /* Colours live in style.css (:root and [data-theme="light"]); this only flips the attribute,
+     so there is one owner for the palette (Pass 1). */
   document.documentElement.setAttribute('data-theme', lm?'light':'dark');
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if(metaTheme) metaTheme.setAttribute('content', lm ? '#f0f4fa' : '#060a14');
+  if(metaTheme) metaTheme.setAttribute('content', lm ? '#f0f4fa' : '#0B0D11');
   const tbtn = document.querySelector('.theme-btn');
   if(tbtn){
     tbtn.setAttribute('aria-pressed', lm ? 'true' : 'false');
@@ -8666,7 +8669,16 @@ function toggleTheme(skipSave = false){
 }
 
 /* resize & orientation */
-new ResizeObserver(()=>renderChart()).observe(document.getElementById('chartZone'));
+(() => {
+  const zone = document.getElementById('chartZone');
+  if(!zone || typeof ResizeObserver === 'undefined') return;
+  let raf = 0;
+  new ResizeObserver(() => {
+    // Coalesce a burst of resize callbacks into one paint per frame.
+    if(raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; renderChart(); });
+  }).observe(zone);
+})();
 window.addEventListener('orientationchange', () => setTimeout(renderChart, 150));
 window.addEventListener('resize', () => {
   const layout = document.querySelector('.layout');
@@ -8739,7 +8751,7 @@ async function initApp(){
   });
   // Restore draw color
   if(DRW.color){
-    const colorMap={'#00d4ff':'dcAqua','#00ff88':'dcGreen','#ff3366':'dcRed','#ffc800':'dcYellow','#9664ff':'dcPurple'};
+    const colorMap={'#7DB0FF':'dcAqua','#3FB950':'dcGreen','#F05252':'dcRed','#ffc800':'dcYellow','#9664ff':'dcPurple'};
     const btnId=colorMap[DRW.color];
     if(btnId) setDrawColor(DRW.color,btnId);
   }
@@ -8960,16 +8972,30 @@ function initCoinInfoPopup(){
 }
 
 /* ── HATTY LINKS DROPDOWN ─────────────────────────────── */
+function syncHattyAria(open){
+  const b=document.querySelector('.hatty-drop-btn');
+  if(b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function closeHattyDrop(returnFocus){
+  const w=document.getElementById('hattyDropWrap');
+  if(!w) return;
+  const wasOpen=w.classList.contains('open');
+  w.classList.remove('open');
+  syncHattyAria(false);
+  if(returnFocus && wasOpen) document.querySelector('.hatty-drop-btn')?.focus();
+}
 function toggleHattyDrop(e){
   e.stopPropagation();
-  document.getElementById('hattyDropWrap').classList.toggle('open');
+  const w=document.getElementById('hattyDropWrap');
+  w.classList.toggle('open');
+  syncHattyAria(w.classList.contains('open'));
 }
 document.addEventListener('click',e=>{
   const w=document.getElementById('hattyDropWrap');
-  if(w&&!w.contains(e.target))w.classList.remove('open');
+  if(w&&!w.contains(e.target))closeHattyDrop(false);
 });
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape')document.getElementById('hattyDropWrap')?.classList.remove('open');
+  if(e.key==='Escape')closeHattyDrop(true);
 });
 
 
