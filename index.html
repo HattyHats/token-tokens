@@ -194,7 +194,6 @@
 <!-- ═════ APP ═════ -->
 <div id="app">
 
-<div class="toast-container" id="toastContainer"></div>
 <div class="ticker-bar">
   <div class="ticker-lbl">◈ LIVE</div>
   <div class="ticker-wrap"><div class="ticker-track" id="tickerTrack"><div class="ti"><b>Loading market data…</b></div></div></div>
@@ -1399,6 +1398,8 @@
 
 </div><!-- /app -->
 
+<div class="toast-container" id="toastContainer"></div>
+
 
 <!-- NOTE INPUT OVERLAY -->
 <div class="note-input-wrap" id="noteInputWrap">
@@ -1771,7 +1772,7 @@
       <div class="sm-title" id="mcapTitle">⚖️ MARKET CAP WHAT-IF CALCULATOR</div>
       <button class="sm-close" aria-label="Close market cap calculator" onclick="closeMcapWhatIfModal()">✕</button>
     </div>
-    <div class="mcap-body">
+    <div class="mcap-body" tabindex="0" role="region" aria-label="Market cap calculator content">
       <p class="mcap-intro">Cheap unit price doesn't mean small market cap. See what any token's price would be if it reached another coin's market cap!</p>
       <div class="mcap-pickers">
         <div class="mcap-pick-col">
@@ -1818,7 +1819,7 @@
       <div class="sm-title" id="snapTitle">📸 SHARE CHART SNAPSHOT &amp; LINK</div>
       <button class="sm-close" aria-label="Close chart snapshot" onclick="closeChartSnapshotModal()">✕</button>
     </div>
-    <div style="padding:14px 16px;display:flex;flex-direction:column;align-items:center;gap:12px;">
+    <div class="pnl-body" tabindex="0" role="region" aria-label="Chart snapshot and sharing actions" style="padding:14px 16px;display:flex;flex-direction:column;align-items:center;gap:12px;">
       <canvas id="snapshotCanvas" width="1200" height="720" style="max-width:100%;height:auto;border-radius:10px;border:1px solid var(--border);box-shadow:0 10px 30px rgba(0,0,0,.45);"></canvas>
       <div class="snap-link-row">
         <input type="text" id="snapLinkIn" class="snap-link-in" readonly aria-label="Direct Shareable Chart Link">

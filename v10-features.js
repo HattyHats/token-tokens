@@ -2263,6 +2263,8 @@
     if (linkIn) linkIn.value = buildShareUrl();
     renderChartSnapshotCanvas();
     modal.classList.remove('hide');
+    const body = modal.querySelector('.pnl-body');
+    if (body) body.scrollTop = 0;
   }
 
   function closeChartSnapshotModal() {
@@ -2423,6 +2425,8 @@
     if (inA) inA.value = defaultA;
     if (inB) inB.value = defaultB;
     modal.classList.remove('hide');
+    const body = modal.querySelector('.mcap-body');
+    if (body) body.scrollTop = 0;
     computeMcapWhatIf();
   }
 

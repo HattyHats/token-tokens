@@ -14,6 +14,17 @@ Welcome to **Token-Tokens**, a high-performance, real-time cryptocurrency dashbo
 - **Time Machine**: Look up historical prices for any date to see how your favorite tokens have performed over time.
 - **Watchlist Persistence**: Your custom watchlist and chart drawings are saved locally, so your workspace is always ready when you return.
 
+## 🛠 Build & Deploy
+
+The site's source is plain static files at the repo root; `npm run build` writes them into `dist/` with content-hashed versions. `dist/` is generated — never edit it by hand.
+
+```bash
+npm run build   # writes dist/ with content-hashed JS/CSS versions
+npm run serve   # serves the built site at http://127.0.0.1:4174
+```
+
+Deploys go out from this GitHub repo to Netlify, so a push is the release. `netlify.toml` runs `npm run build` and publishes `dist/`, so the domain serves the hashed build and never the repo root; `dist/` is never committed.
+
 ## 👤 About the Creator
 
 **Token-Tokens** was created by **HattyHats**, a developer passionate about building beautiful, functional tools for the crypto community. With a focus on performance, design, and user experience, HattyHats aims to provide the best possible interface for navigating the complex world of digital assets.

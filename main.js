@@ -1169,7 +1169,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bullish',
     winRate: '72% Win Rate',
     timeframe: 'Daily / 4H',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="10" y1="70" x2="190" y2="20" stroke="#ffc800" stroke-width="2.5"/><line x1="10" y1="50" x2="190" y2="40" stroke="#7a9cc0" stroke-width="2" stroke-dasharray="4,4"/><circle cx="105" cy="45" r="5" fill="#3FB950"/><text x="115" y="42" fill="#3FB950" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">50 MA &gt; 200 MA</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="10" y1="70" x2="190" y2="20" stroke="var(--yellow)" stroke-width="2.5"/><line x1="10" y1="50" x2="190" y2="40" stroke="#7a9cc0" stroke-width="2" stroke-dasharray="4,4"/><circle cx="105" cy="45" r="5" fill="var(--green)"/><text x="115" y="42" fill="var(--green)" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">50 MA &gt; 200 MA</text></svg>`,
     desc: 'Occurs when the 50-period moving average crosses above the 200-period moving average. Signals a massive shift from long-term seller dominance to aggressive institutional accumulation.',
     entry: 'Enter long on the confirmed candle close after the 50 MA crosses above the 200 MA, or on a back-test retest of the cross.',
     stop: 'Place stop-loss 2% to 4% below the 200 MA support level.',
@@ -1182,7 +1182,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bearish',
     winRate: '69% Win Rate',
     timeframe: 'Daily / 4H',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="10" y1="20" x2="190" y2="70" stroke="#F05252" stroke-width="2.5"/><line x1="10" y1="40" x2="190" y2="50" stroke="#7a9cc0" stroke-width="2" stroke-dasharray="4,4"/><circle cx="105" cy="45" r="5" fill="#F05252"/><text x="115" y="55" fill="#F05252" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">50 MA &lt; 200 MA</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="10" y1="20" x2="190" y2="70" stroke="var(--red)" stroke-width="2.5"/><line x1="10" y1="40" x2="190" y2="50" stroke="#7a9cc0" stroke-width="2" stroke-dasharray="4,4"/><circle cx="105" cy="45" r="5" fill="var(--red)"/><text x="115" y="55" fill="var(--red)" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">50 MA &lt; 200 MA</text></svg>`,
     desc: 'Occurs when the 50-period moving average crosses below the 200-period moving average. Signals that long-term momentum has deteriorated into a systemic bear trend.',
     entry: 'Enter short on confirmed daily close below the cross, or on relief rallies retesting the descending 50 MA.',
     stop: 'Place stop-loss above the 50 MA or previous swing high.',
@@ -1195,7 +1195,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bullish',
     winRate: '68% Win Rate',
     timeframe: '1H / 4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="25" y1="75" x2="65" y2="25" stroke="#3FB950" stroke-width="3"/><line x1="65" y1="25" x2="135" y2="45" stroke="#7DB0FF" stroke-width="1.5"/><line x1="65" y1="45" x2="135" y2="65" stroke="#7DB0FF" stroke-width="1.5"/><polyline points="135,45 175,15" stroke="#3FB950" stroke-width="2.5" stroke-dasharray="3,3"/><text x="120" y="20" fill="#3FB950" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Breakout ▲</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="25" y1="75" x2="65" y2="25" stroke="var(--green)" stroke-width="3"/><line x1="65" y1="25" x2="135" y2="45" stroke="var(--accent)" stroke-width="1.5"/><line x1="65" y1="45" x2="135" y2="65" stroke="var(--accent)" stroke-width="1.5"/><polyline points="135,45 175,15" stroke="var(--green)" stroke-width="2.5" stroke-dasharray="3,3"/><text x="120" y="20" fill="var(--green)" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Breakout ▲</text></svg>`,
     desc: 'A sharp, near-vertical upward advance (the pole) followed by a calm, downward-sloping consolidation channel (the flag) on drying volume. Sellers cannot drive prices down, setting up a second explosive leg up.',
     entry: 'Buy on a decisive breakout candle close above the upper descending flag trendline with rising volume.',
     stop: 'Place stop-loss just below the lowest trough of the flag channel.',
@@ -1208,7 +1208,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bearish',
     winRate: '67% Win Rate',
     timeframe: '1H / 4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="25" y1="15" x2="65" y2="65" stroke="#F05252" stroke-width="3"/><line x1="65" y1="65" x2="135" y2="45" stroke="#ffc800" stroke-width="1.5"/><line x1="65" y1="45" x2="135" y2="25" stroke="#ffc800" stroke-width="1.5"/><polyline points="135,45 175,75" stroke="#F05252" stroke-width="2.5" stroke-dasharray="3,3"/><text x="120" y="80" fill="#F05252" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Breakdown ▼</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="25" y1="15" x2="65" y2="65" stroke="var(--red)" stroke-width="3"/><line x1="65" y1="65" x2="135" y2="45" stroke="var(--yellow)" stroke-width="1.5"/><line x1="65" y1="45" x2="135" y2="25" stroke="var(--yellow)" stroke-width="1.5"/><polyline points="135,45 175,75" stroke="var(--red)" stroke-width="2.5" stroke-dasharray="3,3"/><text x="120" y="80" fill="var(--red)" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Breakdown ▼</text></svg>`,
     desc: 'A sharp downward selloff (flagpole) followed by a slow, upward-drifting consolidation channel on low volume. Bids are weak and hesitant, signaling an impending breakdown.',
     entry: 'Sell or short on a clean break and close below the lower ascending trendline.',
     stop: 'Place stop-loss above the highest crest of the flag channel.',
@@ -1221,7 +1221,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bullish',
     winRate: '75% Win Rate',
     timeframe: '4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="15" y1="20" x2="55" y2="70" stroke="#7a9cc0" stroke-width="2"/><line x1="55" y1="70" x2="95" y2="35" stroke="#7a9cc0" stroke-width="2"/><line x1="95" y1="35" x2="135" y2="70" stroke="#7a9cc0" stroke-width="2"/><line x1="135" y1="70" x2="185" y2="20" stroke="#3FB950" stroke-width="2.5"/><line x1="30" y1="35" x2="190" y2="35" stroke="#ffc800" stroke-width="1" stroke-dasharray="3,3"/><text x="120" y="30" fill="#ffc800" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Neckline</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="15" y1="20" x2="55" y2="70" stroke="#7a9cc0" stroke-width="2"/><line x1="55" y1="70" x2="95" y2="35" stroke="#7a9cc0" stroke-width="2"/><line x1="95" y1="35" x2="135" y2="70" stroke="#7a9cc0" stroke-width="2"/><line x1="135" y1="70" x2="185" y2="20" stroke="var(--green)" stroke-width="2.5"/><line x1="30" y1="35" x2="190" y2="35" stroke="var(--yellow)" stroke-width="1" stroke-dasharray="3,3"/><text x="120" y="30" fill="var(--yellow)" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Neckline</text></svg>`,
     desc: 'Price reaches a low, rebounds to a peak (neckline), drops back to test the low, and aggressively rejects lower prices. Signals strong buyer defense and a definitive momentum reversal.',
     entry: 'Enter on a breakout close above the neckline resistance, or on a successful pullback retest of the neckline.',
     stop: 'Place stop-loss below the second trough low or halfway down the pattern.',
@@ -1234,7 +1234,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bearish',
     winRate: '73% Win Rate',
     timeframe: '4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="15" y1="70" x2="55" y2="20" stroke="#7a9cc0" stroke-width="2"/><line x1="55" y1="20" x2="95" y2="55" stroke="#7a9cc0" stroke-width="2"/><line x1="95" y1="55" x2="135" y2="20" stroke="#7a9cc0" stroke-width="2"/><line x1="135" y1="20" x2="185" y2="70" stroke="#F05252" stroke-width="2.5"/><line x1="30" y1="55" x2="190" y2="55" stroke="#ffc800" stroke-width="1" stroke-dasharray="3,3"/><text x="120" y="66" fill="#ffc800" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Neckline</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="15" y1="70" x2="55" y2="20" stroke="#7a9cc0" stroke-width="2"/><line x1="55" y1="20" x2="95" y2="55" stroke="#7a9cc0" stroke-width="2"/><line x1="95" y1="55" x2="135" y2="20" stroke="#7a9cc0" stroke-width="2"/><line x1="135" y1="20" x2="185" y2="70" stroke="var(--red)" stroke-width="2.5"/><line x1="30" y1="55" x2="190" y2="55" stroke="var(--yellow)" stroke-width="1" stroke-dasharray="3,3"/><text x="120" y="66" fill="var(--yellow)" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Neckline</text></svg>`,
     desc: 'Price rallies to a resistance peak, pulls back to a neckline trough, tests the peak a second time, and fails with heavy selling volume. Signals buyer exhaustion and trend termination.',
     entry: 'Short on a decisive breakdown close below the neckline support.',
     stop: 'Place stop-loss above the second peak or neckline.',
@@ -1247,7 +1247,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bearish',
     winRate: '78% Win Rate',
     timeframe: '4H / Daily / Weekly',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><polyline points="20,65 50,35 80,65 110,15 140,65 170,35 190,75" fill="none" stroke="#F05252" stroke-width="2"/><line x1="30" y1="65" x2="180" y2="65" stroke="#ffc800" stroke-width="1" stroke-dasharray="3,3"/><text x="100" y="10" fill="#ffffff" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"text-anchor="middle">HEAD</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><polyline points="20,65 50,35 80,65 110,15 140,65 170,35 190,75" fill="none" stroke="var(--red)" stroke-width="2"/><line x1="30" y1="65" x2="180" y2="65" stroke="var(--yellow)" stroke-width="1" stroke-dasharray="3,3"/><text x="100" y="10" fill="var(--text)" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">HEAD</text></svg>`,
     desc: 'Features a left shoulder peak, a higher head peak, and a lower right shoulder peak connected by a neckline support. Demonstrates buyers failing to create a higher high on the right shoulder.',
     entry: 'Enter short when price breaks and closes below the neckline support.',
     stop: 'Place stop-loss above the right shoulder high.',
@@ -1260,7 +1260,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bullish',
     winRate: '79% Win Rate',
     timeframe: '4H / Daily / Weekly',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><polyline points="20,25 50,55 80,25 110,75 140,25 170,55 190,15" fill="none" stroke="#3FB950" stroke-width="2"/><line x1="30" y1="25" x2="180" y2="25" stroke="#ffc800" stroke-width="1" stroke-dasharray="3,3"/><text x="100" y="85" fill="#ffffff" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"text-anchor="middle">HEAD</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><polyline points="20,25 50,55 80,25 110,75 140,25 170,55 190,15" fill="none" stroke="var(--green)" stroke-width="2"/><line x1="30" y1="25" x2="180" y2="25" stroke="var(--yellow)" stroke-width="1" stroke-dasharray="3,3"/><text x="100" y="85" fill="var(--text)" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">HEAD</text></svg>`,
     desc: 'A bullish reversal pattern consisting of a left shoulder trough, a deeper head trough, and a higher right shoulder trough. Indicates sellers are completely exhausted and bulls are taking control.',
     entry: 'Buy when price breaks and closes above the neckline resistance.',
     stop: 'Place stop-loss below the right shoulder low.',
@@ -1273,7 +1273,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bullish',
     winRate: '71% Win Rate',
     timeframe: '1H / 4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="30" y1="25" x2="170" y2="25" stroke="#F05252" stroke-width="2"/><line x1="30" y1="75" x2="150" y2="25" stroke="#3FB950" stroke-width="2"/><polyline points="30,75 60,25 90,55 120,25 140,40 175,15" fill="none" stroke="#7DB0FF" stroke-width="1.5"/><text x="145" y="15" fill="#3FB950" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Break ▲</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="30" y1="25" x2="170" y2="25" stroke="var(--red)" stroke-width="2"/><line x1="30" y1="75" x2="150" y2="25" stroke="var(--green)" stroke-width="2"/><polyline points="30,75 60,25 90,55 120,25 140,40 175,15" fill="none" stroke="var(--accent)" stroke-width="1.5"/><text x="145" y="15" fill="var(--green)" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Break ▲</text></svg>`,
     desc: 'Formed by a flat horizontal resistance ceiling and an ascending lower trendline of higher lows. Buyers are stepping in earlier and earlier on every dip, pressuring supply at resistance.',
     entry: 'Buy on a high-volume candle close above the horizontal resistance.',
     stop: 'Place stop-loss below the most recent higher swing low.',
@@ -1286,7 +1286,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bearish',
     winRate: '70% Win Rate',
     timeframe: '1H / 4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="30" y1="65" x2="170" y2="65" stroke="#3FB950" stroke-width="2"/><line x1="30" y1="15" x2="150" y2="65" stroke="#F05252" stroke-width="2"/><polyline points="30,15 60,65 90,35 120,65 140,50 175,75" fill="none" stroke="#7DB0FF" stroke-width="1.5"/><text x="145" y="85" fill="#F05252" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Break ▼</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="30" y1="65" x2="170" y2="65" stroke="var(--green)" stroke-width="2"/><line x1="30" y1="15" x2="150" y2="65" stroke="var(--red)" stroke-width="2"/><polyline points="30,15 60,65 90,35 120,65 140,50 175,75" fill="none" stroke="var(--accent)" stroke-width="1.5"/><text x="145" y="85" fill="var(--red)" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Break ▼</text></svg>`,
     desc: 'Formed by a flat horizontal support floor and a descending upper trendline of lower highs. Sellers are aggressively pushing rallies lower until floor support inevitably snaps.',
     entry: 'Short on a decisive close below the horizontal support line.',
     stop: 'Place stop-loss above the most recent lower swing high.',
@@ -1299,7 +1299,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'bullish',
     winRate: '74% Win Rate',
     timeframe: '1H / 4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="30" y1="30" x2="160" y2="55" stroke="#F05252" stroke-width="2"/><text x="165" y="55" fill="#F05252" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Price: Lower Low</text><line x1="30" y1="80" x2="160" y2="65" stroke="#3FB950" stroke-width="2"/><text x="165" y="75" fill="#3FB950" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">RSI: Higher Low</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><line x1="30" y1="30" x2="160" y2="55" stroke="var(--red)" stroke-width="2"/><text x="165" y="55" fill="var(--red)" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">Price: Lower Low</text><line x1="30" y1="80" x2="160" y2="65" stroke="var(--green)" stroke-width="2"/><text x="165" y="75" fill="var(--green)" font-size="8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">RSI: Higher Low</text></svg>`,
     desc: 'Price forms a lower low, but the Relative Strength Index (RSI) forms a higher low. This indicates that downside selling momentum is rapidly evaporating even as price momentarily dips.',
     entry: 'Enter long when RSI crosses back above 30 or 40 and price prints a bullish reversal candle.',
     stop: 'Place stop-loss below the recent price swing low wick.',
@@ -1312,7 +1312,7 @@ const PATTERN_GUIDE_DATA = [
     tag: 'neutral',
     winRate: '76% Win Rate',
     timeframe: '1H / 4H / Daily',
-    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><path d="M10,20 Q60,30 100,42 Q140,30 190,10" fill="none" stroke="#7DB0FF" stroke-width="2"/><path d="M10,70 Q60,60 100,48 Q140,60 190,80" fill="none" stroke="#7DB0FF" stroke-width="2"/><circle cx="100" cy="45" r="4" fill="#ffc800"/><text x="110" y="47" fill="#ffc800" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">SQUEEZE</text></svg>`,
+    svg: `<svg viewBox="0 0 200 90" width="100%" height="90"><path d="M10,20 Q60,30 100,42 Q140,30 190,10" fill="none" stroke="var(--accent)" stroke-width="2"/><path d="M10,70 Q60,60 100,48 Q140,60 190,80" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="100" cy="45" r="4" fill="var(--yellow)"/><text x="110" y="47" fill="var(--yellow)" font-size="9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">SQUEEZE</text></svg>`,
     desc: 'Upper and lower Bollinger Bands contract to extreme narrowness, indicating historic volatility compression. In financial markets, periods of extreme calm are always followed by explosive volatility expansions.',
     entry: 'Enter in the direction of the candle that closes completely outside the contracting bands with volume.',
     stop: 'Place stop-loss on the opposite side of the 20-period middle moving average band.',
@@ -3760,7 +3760,12 @@ function renderWL(prev){
      equivalent control instead of dropping it to <body> on each tick. */
   const active=document.activeElement;
   const activeRow=active&&el.contains(active)?active.closest('.cc'):null;
-  const focusSnap=activeRow?{sym:activeRow.getAttribute('data-sym'),cls:(active.className||'').split(' ')[0]}:null;
+  const activeCls=activeRow?(active.className||'').trim().split(/\s+/)[0]||'':'';
+  const focusSnap=activeRow?{
+    sym:activeRow.getAttribute('data-sym'),
+    cls:activeCls,
+    idx:activeCls&&activeCls!=='cc'?Array.from(activeRow.querySelectorAll('.'+activeCls)).indexOf(active):0
+  }:null;
   el.innerHTML=ST.wl.map((c,i)=>{
     const on=c.id===ST.coin.id?' on':'',col=rc(c.symbol||'');
     const sign=c.change>=0?'+':'',cls=c.change>=0?'pos':'neg';
@@ -3787,7 +3792,7 @@ function renderWL(prev){
   if(focusSnap&&focusSnap.sym){
     for(const row of el.querySelectorAll('.cc')){
       if(row.getAttribute('data-sym')!==focusSnap.sym) continue;
-      const target=focusSnap.cls==='cc'?row:row.querySelector('.'+focusSnap.cls);
+      const target=!focusSnap.cls||focusSnap.cls==='cc'?row:(row.querySelectorAll('.'+focusSnap.cls)[focusSnap.idx]||row.querySelector('.'+focusSnap.cls));
       if(target&&target.focus) target.focus({preventScroll:true});
       break;
     }

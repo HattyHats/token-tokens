@@ -4,6 +4,12 @@
   command = "npm run build"
   publish = "dist"
 
+# Firebase's generated TypeScript declarations under node_modules contain an
+# example Google API key. Dependencies are never published, so keep smart
+# detection focused on the repository and the built site.
+[build.environment]
+  SECRETS_SCAN_OMIT_PATHS = "node_modules/**"
+
 # The three files the build stamps with ?v=<content hash>. A new release
 # changes the URL, so an old cache entry can never be reused.
 [[headers]]
