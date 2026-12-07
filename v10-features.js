@@ -356,9 +356,9 @@
       const isAct = name === ST.activeWlName;
       const count = (ST.watchlists[name] || []).length;
       const del = name !== 'Main'
-        ? `<span class="wl-tab-del" onclick="deleteWatchlist('${safeJs(name)}',event)" title="Delete list">✕</span>`
+        ? `<button type="button" class="wl-tab-del" aria-label="Delete watchlist ${safeEsc(name)}" title="Delete list ${safeEsc(name)}" onclick="deleteWatchlist('${safeJs(name)}',event)">✕</button>`
         : '';
-      return `<button type="button" class="wl-tab${isAct ? ' active' : ''}" onclick="switchWatchlist('${safeJs(name)}')">${safeEsc(name)} <span style="opacity:.65;">(${count})</span>${del}</button>`;
+      return `<div class="wl-tab-group"><button type="button" class="wl-tab${isAct ? ' active' : ''}" aria-pressed="${isAct ? 'true' : 'false'}" onclick="switchWatchlist('${safeJs(name)}')">${safeEsc(name)} <span class="wl-tab-count">(${count})</span></button>${del}</div>`;
     }).join('');
     updateMktWlCount();
   }
@@ -406,6 +406,8 @@
     renderWLTabs();
     if (typeof renderWL === 'function') renderWL({});
     if (typeof saveState === 'function') saveState();
+    /* The clicked button no longer exists; keep focus on the active tab. */
+    document.querySelector('#wlTabs .wl-tab.active')?.focus({preventScroll:true});
     notify('Watchlist Removed', `Deleted "${name}".`, 'info', 2200);
   }
 
@@ -477,11 +479,12 @@
     MKT.q = '';
     const srch = document.getElementById('mktSearch');
     if (srch) srch.value = '';
-    document.querySelectorAll('#mktSectors .mkt-chip').forEach(btn => {
+    const chips = [...document.querySelectorAll('#mktSectors .mkt-chip')];
+    const match = chips.find(btn => {
       const oc = btn.getAttribute('onclick') || '';
-      const active = mapped ? oc.includes(`'${mapped}'`) : oc.includes("''");
-      btn.classList.toggle('active', active);
+      return mapped ? oc.includes(`'${mapped}'`) : oc.includes("''");
     });
+    setMarketsCategoryUI(match || null);
     if (typeof showTab === 'function') showTab('markets');
     fetchMarketsPage();
   }
@@ -499,11 +502,18 @@
     fetchMarketsPage();
   }
 
+  function setMarketsCategoryUI(activeBtn) {
+    document.querySelectorAll('#mktSectors .mkt-chip').forEach(b => {
+      const on = b === activeBtn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
   function onMarketsCat(btn, cat) {
     MKT.cat = cat || '';
     MKT.page = 1;
-    document.querySelectorAll('#mktSectors .mkt-chip').forEach(b => b.classList.remove('active'));
-    if (btn) btn.classList.add('active');
+    setMarketsCategoryUI(btn || null);
     fetchMarketsPage();
   }
 
@@ -744,8 +754,8 @@
       const abbr = safeEsc(sym.substring(0, 3));
       const safeImg = safeHref(c.image);
       const imgHtml = safeImg
-        ? `<img class="mkt-coin-img" src="${safeEsc(safeImg)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=mkt-coin-fb style=background:${col}22;color:${col};>${abbr}</span>'">`
-        : `<span class="mkt-coin-fb" style="background:${col}22;color:${col};">${abbr}</span>`;
+        ? `<img class="mkt-coin-img" src="${safeEsc(safeImg)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=mkt-coin-fb style=background:${col}22;color:var(--text);>${abbr}</span>'">`
+        : `<span class="mkt-coin-fb" style="background:${col}22;color:var(--text);">${abbr}</span>`;
       const momPct = chg != null ? Math.min(100, Math.max(8, Math.abs(chg) * 6)) : 10;
       const momCol = chg != null && chg >= 0 ? 'var(--green)' : 'var(--red)';
       const rk = c.rank || ((MKT.page - 1) * MKT.per + idx + 1);
@@ -859,8 +869,12 @@
 
   function setPortfolioSubTab(tab) {
     _pfSubTab = tab === 'paper' ? 'paper' : 'holdings';
-    document.getElementById('pfTabHoldings')?.classList.toggle('active', _pfSubTab === 'holdings');
-    document.getElementById('pfTabPaper')?.classList.toggle('active', _pfSubTab === 'paper');
+    const hTab = document.getElementById('pfTabHoldings');
+    const pTab = document.getElementById('pfTabPaper');
+    hTab?.classList.toggle('active', _pfSubTab === 'holdings');
+    pTab?.classList.toggle('active', _pfSubTab === 'paper');
+    hTab?.setAttribute('aria-pressed', _pfSubTab === 'holdings' ? 'true' : 'false');
+    pTab?.setAttribute('aria-pressed', _pfSubTab === 'paper' ? 'true' : 'false');
     const hPane = document.getElementById('pfHoldingsPane');
     const pPane = document.getElementById('pfPaperPane');
     if (hPane) hPane.style.display = _pfSubTab === 'holdings' ? 'flex' : 'none';
@@ -937,8 +951,8 @@
       const chg = t.change != null ? Number(t.change) : null;
       const chgCls = chg != null && chg >= 0 ? 'pos' : 'neg';
       const imgHtml = safeImg
-        ? `<img class="pf-drop-img" src="${safeEsc(safeImg)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=pf-drop-fb style=background:${col}22;color:${col};>${abbr}</span>'">`
-        : `<span class="pf-drop-fb" style="background:${col}22;color:${col};">${abbr}</span>`;
+        ? `<img class="pf-drop-img" src="${safeEsc(safeImg)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=pf-drop-fb style=background:${col}22;color:var(--text);>${abbr}</span>'">`
+        : `<span class="pf-drop-fb" style="background:${col}22;color:var(--text);">${abbr}</span>`;
       return `<div class="pf-drop-item${idx === _pfDropIdx ? ' active' : ''}" role="option" data-pf-idx="${idx}" onmousedown="event.preventDefault();selectPfToken(${idx})">
         <div class="pf-drop-left">${imgHtml}
           <div>
@@ -1321,8 +1335,8 @@
       const abbr = safeEsc(sym.slice(0, 3));
       const safeImg = safeHref(h.image);
       const imgHtml = safeImg
-        ? `<img class="mkt-coin-img" src="${safeEsc(safeImg)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=mkt-coin-fb style=background:${col}22;color:${col};>${abbr}</span>'">`
-        : `<span class="mkt-coin-fb" style="background:${col}22;color:${col};">${abbr}</span>`;
+        ? `<img class="mkt-coin-img" src="${safeEsc(safeImg)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=mkt-coin-fb style=background:${col}22;color:var(--text);>${abbr}</span>'">`
+        : `<span class="mkt-coin-fb" style="background:${col}22;color:var(--text);">${abbr}</span>`;
       const isLive = _mktLiveSyms.has(sym) || !!(window.LivePriceEngine?.prices?.[sym]);
       const pCls = h.pnl >= 0 ? 'pos' : 'neg';
       const pSign = h.pnl >= 0 ? '+' : '-';
@@ -1753,8 +1767,12 @@
     if (!window.TT_STATE || !window.TT_SCENARIOS) return;
     const m = mode === 'practice' ? 'practice' : 'daily';
     window.TT_STATE.mode = m;
-    document.getElementById('ttTabDaily')?.classList.toggle('active', m === 'daily');
-    document.getElementById('ttTabPractice')?.classList.toggle('active', m === 'practice');
+    const dTab = document.getElementById('ttTabDaily');
+    const pTab = document.getElementById('ttTabPractice');
+    dTab?.classList.toggle('active', m === 'daily');
+    pTab?.classList.toggle('active', m === 'practice');
+    dTab?.setAttribute('aria-pressed', m === 'daily' ? 'true' : 'false');
+    pTab?.setAttribute('aria-pressed', m === 'practice' ? 'true' : 'false');
 
     if (window.TT_STATE.animTimer) clearInterval(window.TT_STATE.animTimer);
     window.TT_STATE.isRevealing = false;
@@ -1797,7 +1815,7 @@
           badge.textContent = todayRec.win ? `✅ DAILY #${info.dayNumber} WON! +${todayRec.pnlPct.toFixed(1)}%` : `🛑 DAILY #${info.dayNumber}: ${todayRec.pnlPct.toFixed(1)}%`;
         }
         if (pnlEl) {
-          pnlEl.style.color = todayRec.win ? '#3FB950' : '#F05252';
+          pnlEl.style.color = todayRec.win ? 'var(--green)' : 'var(--red)';
           pnlEl.textContent = `${todayRec.pnlUSD >= 0 ? '+' : '-'}$${fmtPrice(Math.abs(todayRec.pnlUSD))} USD · Daily Streak: ${dState.streak}🔥`;
         }
         if (title) title.textContent = `🚀 UNMASKED ASSET: ${sc.realAsset} — ${sc.realDate}`;
@@ -1831,6 +1849,10 @@
       if (typeof setTTGameSide === 'function') setTTGameSide(window.TT_STATE.side);
       if (typeof renderTTGameCanvas === 'function') renderTTGameCanvas(0);
     }
+
+    /* Switching modes swaps the panels; show the new one from the top. */
+    const ttBody = document.querySelector('#timeTravelModal .tt-body');
+    if (ttBody) ttBody.scrollTop = 0;
 
     startDailyTimer();
   }

@@ -208,7 +208,7 @@
   <nav class="hdr-nav">
     <button class="nb" id="navMarketBtn" onclick="showMobileMarketView()" title="View All Token Prices"><span class="nav-emoji">◈</span> Market</button>
     <button class="nb" id="navExploreBtn" onclick="showTab('markets')" title="Full-Screen Markets Explorer"><span class="nav-emoji">🌐</span> Markets</button>
-    <button class="nb on" id="navChartBtn" onclick="showMobileChartView(); showTab('chart');"><span class="nav-emoji">📊</span> Chart</button>
+    <button class="nb on" id="navChartBtn" aria-current="page" onclick="showMobileChartView(); showTab('chart');"><span class="nav-emoji">📊</span> Chart</button>
     <button class="nb" id="navPortfolioBtn" onclick="showTab('portfolio')" title="Private Portfolio Tracker &amp; Paper Trading Dashboard"><span class="nav-emoji">💼</span> <span class="nav-lbl-long">Portfolio</span><span class="nav-lbl-short">Portf.</span></button>
     <button class="nb" id="navGameBtn" onclick="openTimeTravelGame('daily')" title="Play Daily Mystery Chart &amp; Time Travel Challenge"><span class="nav-emoji">🎮</span> <span class="nav-lbl-long">Daily</span><span class="nav-lbl-short">Daily</span></button>
     <button class="nb" id="navLearnBtn" onclick="showTab('learn')"><span class="nav-emoji">📚</span> Learn</button>
@@ -312,9 +312,9 @@
           <div class="fg-label" id="fgLabel">Loading…</div>
           <div class="fg-prev"  id="fgPrev"></div>
           <div class="fg-zones">
-            <span style="color:#F05252">● Fear</span>
-            <span style="color:#ffc800">● Neutral</span>
-            <span style="color:#3FB950">● Greed</span>
+            <span style="color:var(--red)">● Fear</span>
+            <span style="color:var(--yellow)">● Neutral</span>
+            <span style="color:var(--green)">● Greed</span>
           </div>
         </div>
       </div>
@@ -471,7 +471,7 @@
     <div class="chart-and-right">
       <div class="chart-col">
         <!-- Floating TradingView-Style On-Canvas Crosshair HUD -->
-        <div class="ohlc" id="ohlcBar">
+        <div class="ohlc" id="ohlcBar" role="group" tabindex="0" aria-label="OHLC values, scroll horizontally">
           <span class="lbl">O</span><span id="oO">—</span>
           <span class="lbl">H</span><span id="oH" class="pos">—</span>
           <span class="lbl">L</span><span id="oL" class="neg">—</span>
@@ -640,16 +640,15 @@
           <option value="lump">Lump Sum</option>
           <option value="dca">Weekly DCA</option>
         </select>
-        <input type="date" class="tm-input" id="tmDate" max="">
+        <input type="date" class="tm-input" id="tmDate" max="" aria-label="Time machine date">
         <button class="tm-go" onclick="runTimeMachine()">LOOK UP</button>
         <div class="tm-loading" id="tmLoading"><div class="spin" style="width:12px;height:12px;border-width:1.5px;"></div> Searching history…</div>
         <div class="tm-result-inner" id="tmResult"></div>
       </div>
     </div>
 
-    <!-- SPONSORED AD UNIT (AFFIZY) -->
-    <div class="affizy-unit-wrap">
-      <script src="https://affizy.network/delivery.js" async></script>
+    <!-- SPONSORED AD UNIT (AFFIZY) — delivery.js fills every slot on the page -->
+    <div class="affizy-unit-wrap" data-ad-slot="chart">
       <div class="affizy-ad" data-zone="1016"></div>
       <div class="affizy-fallback-banner">
         <a href="https://affizy.network" target="_blank" rel="noopener noreferrer nofollow" class="affizy-fb-link" title="Advertise on Token-Tokens via Affizy Network">
@@ -706,17 +705,17 @@
     </div>
 
     <div class="mkt-sectors" id="mktSectors">
-      <button type="button" class="mkt-chip active" onclick="onMarketsCat(this, '')">🔥 All</button>
-      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'artificial-intelligence')">🧠 AI</button>
-      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'meme-token')">🐶 Meme</button>
-      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'solana-ecosystem')">☀️ Solana</button>
-      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'cardano-ecosystem')">🔵 Cardano</button>
-      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'layer-1')">⛓ Layer 1</button>
-      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'layer-2')">⚡ Layer 2</button>
-      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'decentralized-finance-defi')">🏦 DeFi</button>
-      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'gaming')">🎮 Gaming</button>
-      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'real-world-assets-rwa')">🏛 RWA</button>
-      <button type="button" class="mkt-chip" onclick="onMarketsCat(this, 'stablecoins')">💵 Stablecoins</button>
+      <button type="button" class="mkt-chip active" aria-pressed="true" onclick="onMarketsCat(this, '')">🔥 All</button>
+      <button type="button" class="mkt-chip" aria-pressed="false" onclick="onMarketsCat(this, 'artificial-intelligence')">🧠 AI</button>
+      <button type="button" class="mkt-chip" aria-pressed="false" onclick="onMarketsCat(this, 'meme-token')">🐶 Meme</button>
+      <button type="button" class="mkt-chip" aria-pressed="false" onclick="onMarketsCat(this, 'solana-ecosystem')">☀️ Solana</button>
+      <button type="button" class="mkt-chip" aria-pressed="false" onclick="onMarketsCat(this, 'cardano-ecosystem')">🔵 Cardano</button>
+      <button type="button" class="mkt-chip" aria-pressed="false" onclick="onMarketsCat(this, 'layer-1')">⛓ Layer 1</button>
+      <button type="button" class="mkt-chip" aria-pressed="false" onclick="onMarketsCat(this, 'layer-2')">⚡ Layer 2</button>
+      <button type="button" class="mkt-chip" aria-pressed="false" onclick="onMarketsCat(this, 'decentralized-finance-defi')">🏦 DeFi</button>
+      <button type="button" class="mkt-chip" aria-pressed="false" onclick="onMarketsCat(this, 'gaming')">🎮 Gaming</button>
+      <button type="button" class="mkt-chip" aria-pressed="false" onclick="onMarketsCat(this, 'real-world-assets-rwa')">🏛 RWA</button>
+      <button type="button" class="mkt-chip" aria-pressed="false" onclick="onMarketsCat(this, 'stablecoins')">💵 Stablecoins</button>
     </div>
 
     <div class="mkt-table-wrap">
@@ -755,8 +754,25 @@
         <p class="v10-sub">Track your real holdings with live streaming valuations, or sharpen your edge with $10,000 simulated paper trading.</p>
       </div>
       <div class="pf-subtabs">
-        <button type="button" class="pf-subtab active" id="pfTabHoldings" onclick="setPortfolioSubTab('holdings')">💰 My Holdings</button>
-        <button type="button" class="pf-subtab" id="pfTabPaper" onclick="setPortfolioSubTab('paper')">🎮 Paper Trading ($10K)</button>
+        <button type="button" class="pf-subtab active" id="pfTabHoldings" aria-pressed="true" onclick="setPortfolioSubTab('holdings')">💰 My Holdings</button>
+        <button type="button" class="pf-subtab" id="pfTabPaper" aria-pressed="false" onclick="setPortfolioSubTab('paper')">🎮 Paper Trading ($10K)</button>
+      </div>
+    </div>
+
+    <!-- SPONSORED AD UNIT — PORTFOLIO -->
+    <div class="affizy-unit-wrap" data-ad-slot="portfolio">
+      <div class="affizy-ad" data-zone="1016"></div>
+      <div class="affizy-fallback-banner">
+        <a href="https://affizy.network" target="_blank" rel="noopener noreferrer nofollow" class="affizy-fb-link" title="Advertise on Token-Tokens via Affizy Network">
+          <div class="affizy-fb-left">
+            <span class="affizy-fb-badge">AFFIZY 728×90</span>
+            <div class="affizy-fb-text">
+              <span class="affizy-fb-title">Advertise in this Ad Space</span>
+              <span class="affizy-fb-sub">Target crypto &amp; Web3 traders • Zone 1016</span>
+            </div>
+          </div>
+          <span class="affizy-fb-btn">Advertise Here &rarr;</span>
+        </a>
       </div>
     </div>
 
@@ -910,6 +926,23 @@
       <a class="ls-tag" href="#sec-patterns" onclick="scrollLearn('sec-patterns')">Patterns</a>
       <a class="ls-tag" href="#sec-fib"      onclick="scrollLearn('sec-fib')">Fibonacci</a>
       <a class="ls-tag" href="#sec-checklist" onclick="scrollLearn('sec-checklist')">Checklist</a>
+    </div>
+  </div>
+
+  <!-- SPONSORED AD UNIT — LEARN -->
+  <div class="affizy-unit-wrap" data-ad-slot="learn">
+    <div class="affizy-ad" data-zone="1016"></div>
+    <div class="affizy-fallback-banner">
+      <a href="https://affizy.network" target="_blank" rel="noopener noreferrer nofollow" class="affizy-fb-link" title="Advertise on Token-Tokens via Affizy Network">
+        <div class="affizy-fb-left">
+          <span class="affizy-fb-badge">AFFIZY 728×90</span>
+          <div class="affizy-fb-text">
+            <span class="affizy-fb-title">Advertise in this Ad Space</span>
+            <span class="affizy-fb-sub">Target crypto &amp; Web3 traders • Zone 1016</span>
+          </div>
+        </div>
+        <span class="affizy-fb-btn">Advertise Here &rarr;</span>
+      </a>
     </div>
   </div>
 
@@ -1376,11 +1409,11 @@
 
 <!-- TOKEN BROWSER MODAL -->
 <div class="m-bg hide" id="modalBg" onclick="mBgClick(event)">
-  <div class="modal" id="modalBox">
+  <div class="modal" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="m-hdr">
-      <span class="m-title">⊞ TOKEN BROWSER</span>
-      <input type="text" class="m-srch" id="mSrch" placeholder="Search by name or symbol…" autocomplete="off">
-      <button class="m-x" onclick="closeModal()">✕</button>
+      <span class="m-title" id="modalTitle">⊞ TOKEN BROWSER</span>
+      <input type="text" class="m-srch" id="mSrch" aria-label="Search tokens by name or symbol" placeholder="Search by name or symbol…" autocomplete="off">
+      <button class="m-x" aria-label="Close token browser" onclick="closeModal()">✕</button>
     </div>
     <div class="m-cats">
       <button class="mc on" onclick="setMCat(this,'')">🌐 All</button>
@@ -1428,12 +1461,12 @@
 
 <!-- ═════ SETTINGS MODAL ═════ -->
 <div id="settingsModal" class="hide" onclick="smBgClick(event)">
-  <div class="sm-box" id="smBox">
+  <div class="sm-box" id="smBox" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="sm-hdr">
-      <span class="sm-title">⚙ SETTINGS</span>
-      <button class="sm-close" onclick="closeSettings()">✕</button>
+      <span class="sm-title" id="settingsTitle">⚙ SETTINGS</span>
+      <button class="sm-close" aria-label="Close settings" onclick="closeSettings()">✕</button>
     </div>
-    <div class="sm-body">
+    <div class="sm-body" tabindex="0" role="region" aria-label="Settings content" data-modal-autofocus>
       <div class="sm-section-title">📊 Your Data</div>
       <div class="sm-row">
         <div class="sm-row-info">
@@ -1479,7 +1512,7 @@
           <div class="sm-row-sub">Switch between dark and light theme</div>
         </div>
         <label class="sm-toggle">
-          <input type="checkbox" id="smThemeToggle" onchange="smToggleTheme(this)">
+          <input type="checkbox" id="smThemeToggle" aria-label="Light Mode" onchange="smToggleTheme(this)">
           <span class="sm-toggle-slider"></span>
         </label>
       </div>
@@ -1489,7 +1522,7 @@
           <div class="sm-row-sub">Show pattern labels on the chart</div>
         </div>
         <label class="sm-toggle">
-          <input type="checkbox" id="smPatternToggle" onchange="smTogglePatterns(this)">
+          <input type="checkbox" id="smPatternToggle" aria-label="Pattern Markers" onchange="smTogglePatterns(this)">
           <span class="sm-toggle-slider"></span>
         </label>
       </div>
@@ -1540,26 +1573,26 @@
 
 <!-- PAPER TRADING LOG & PERFORMANCE MODAL -->
 <div id="ptHistoryModal" class="m-bg hide" onclick="if(event.target===this)closeTradeHistoryModal()">
-  <div class="pnl-modal-box" style="width:min(580px,95vw);">
+  <div class="pnl-modal-box" role="dialog" aria-modal="true" aria-labelledby="ptHistTitle" style="width:min(580px,95vw);">
     <div class="sm-hdr">
-      <div class="sm-title">📊 PAPER TRADING PERFORMANCE</div>
-      <button class="sm-close" onclick="closeTradeHistoryModal()">✕</button>
+      <div class="sm-title" id="ptHistTitle">📊 PAPER TRADING PERFORMANCE</div>
+      <button class="sm-close" aria-label="Close paper trading performance" onclick="closeTradeHistoryModal()">✕</button>
     </div>
-    <div style="padding:14px 18px;display:flex;flex-direction:column;gap:12px;">
+    <div class="pnl-body" style="padding:14px 18px;display:flex;flex-direction:column;gap:12px;">
       <div class="tt-stats-bar" id="ptHistStats"></div>
-      <div id="ptHistList" class="pt-hist-list"></div>
+      <div id="ptHistList" class="pt-hist-list" tabindex="0" role="region" aria-label="Paper trading history"></div>
     </div>
   </div>
 </div>
 
 <!-- CYBERPUNK PNL SHARE CARD MODAL -->
 <div id="pnlModal" class="m-bg hide" onclick="if(event.target===this)closePnLModal()">
-  <div class="pnl-modal-box">
+  <div class="pnl-modal-box" role="dialog" aria-modal="true" aria-labelledby="pnlTitle">
     <div class="sm-hdr">
-      <div class="sm-title">📸 SHARE CYBER PnL CARD</div>
-      <button class="sm-close" onclick="closePnLModal()">✕</button>
+      <div class="sm-title" id="pnlTitle">📸 SHARE CYBER PnL CARD</div>
+      <button class="sm-close" aria-label="Close share card" onclick="closePnLModal()">✕</button>
     </div>
-    <div style="padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px;">
+    <div class="pnl-body" tabindex="0" role="region" aria-label="PnL card and sharing actions" style="padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px;">
       <!-- Past 3 Cards Switcher Tabs -->
       <div class="pnl-tabs-bar" id="pnlTabsBar" style="display:none;"></div>
       <canvas id="pnlCardCanvas" width="1200" height="675" class="pnl-card-preview" style="max-width:100%;height:auto;border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.8);"></canvas>
@@ -1587,16 +1620,17 @@
 
 <!-- TIME TRAVEL TRADER CHALLENGE MODAL -->
 <div id="timeTravelModal" class="m-bg hide" onclick="if(event.target===this)closeTimeTravelGame()">
-  <div class="tt-modal-box">
+  <div class="tt-modal-box" role="dialog" aria-modal="true" aria-labelledby="ttTitle">
     <div class="sm-hdr">
-      <div class="sm-title">🎮 DAILY MYSTERY CHART &amp; CHALLENGE</div>
-      <button class="sm-close" onclick="closeTimeTravelGame()">✕</button>
+      <div class="sm-title" id="ttTitle">🎮 DAILY MYSTERY CHART &amp; CHALLENGE</div>
+      <button class="sm-close" aria-label="Close daily challenge" onclick="closeTimeTravelGame()">✕</button>
     </div>
 
+    <div class="tt-body" tabindex="0" role="region" aria-label="Daily challenge content" data-modal-autofocus>
     <!-- Daily vs Practice Mode Tabs -->
     <div class="tt-mode-bar">
-      <button type="button" class="tt-mode-tab active" id="ttTabDaily" onclick="setTTGameMode('daily')">🔥 Daily Mystery Chart</button>
-      <button type="button" class="tt-mode-tab" id="ttTabPractice" onclick="setTTGameMode('practice')">🎲 Endless Practice</button>
+      <button type="button" class="tt-mode-tab active" id="ttTabDaily" aria-pressed="true" onclick="setTTGameMode('daily')">🔥 Daily Mystery Chart</button>
+      <button type="button" class="tt-mode-tab" id="ttTabPractice" aria-pressed="false" onclick="setTTGameMode('practice')">🎲 Endless Practice</button>
       <span class="tt-daily-meta" id="ttDailyMeta"></span>
     </div>
 
@@ -1683,17 +1717,19 @@
         <button class="tt-flex-btn" onclick="shareTTGamePnL()">📸 Flex Result Card</button>
       </div>
     </div>
+    </div>
   </div>
 </div>
 
 <!-- PATTERN CHEAT SHEET & BIBLE MODAL -->
 <div id="patternGuideModal" class="m-bg hide" onclick="if(event.target===this)closePatternGuideModal()">
-  <div class="pat-guide-modal-box">
+  <div class="pat-guide-modal-box" role="dialog" aria-modal="true" aria-labelledby="patTitle">
     <div class="sm-hdr">
-      <div class="sm-title">📖 CRYPTO CHART PATTERN CHEAT SHEET</div>
-      <button class="sm-close" onclick="closePatternGuideModal()">✕</button>
+      <div class="sm-title" id="patTitle">📖 CRYPTO CHART PATTERN CHEAT SHEET</div>
+      <button class="sm-close" aria-label="Close pattern cheat sheet" onclick="closePatternGuideModal()">✕</button>
     </div>
 
+    <div class="pat-guide-body" tabindex="0" role="region" aria-label="Pattern cheat sheet content" data-modal-autofocus>
     <div class="pat-guide-subbar">
       <input type="text" id="patGuideSearch" class="pat-search-input" placeholder="🔍 Search patterns (Flag, Cross, Divergence, Triangle, Double Bottom)…" oninput="filterPatternGuide()">
       <div class="pat-filter-pills" id="patFilterPills">
@@ -1709,16 +1745,17 @@
     <div class="pat-guide-grid" id="patGuideGrid">
       <!-- Populated dynamically by renderPatternGuide() -->
     </div>
+    </div>
   </div>
 </div>
 
 <!-- COMMAND PALETTE MODAL (/ or Cmd+K) -->
 <div id="cmdPaletteModal" class="m-bg hide" onclick="if(event.target===this)closeCommandPalette()">
-  <div class="cmd-modal-box">
+  <div class="cmd-modal-box" role="dialog" aria-modal="true" aria-label="Command palette">
     <div class="cmd-input-row">
       <span class="cmd-ico">🔍</span>
-      <input type="text" id="cmdInput" class="cmd-input" placeholder="Jump to any coin, timeframe, indicator, or tool… (e.g. SOL, 90d, RSI, Daily, What-If)" oninput="renderCommandPalette(this.value)" onkeydown="handleCommandPaletteKey(event)" autocomplete="off">
-      <kbd class="cmd-esc-kbd" onclick="closeCommandPalette()">ESC</kbd>
+      <input type="text" id="cmdInput" class="cmd-input" aria-label="Search commands" placeholder="Jump to any coin, timeframe, indicator, or tool… (e.g. SOL, 90d, RSI, Daily, What-If)" oninput="renderCommandPalette(this.value)" onkeydown="handleCommandPaletteKey(event)" autocomplete="off">
+      <button type="button" class="cmd-esc-kbd" aria-label="Close command palette" onclick="closeCommandPalette()">ESC</button>
     </div>
     <div class="cmd-list" id="cmdList"></div>
     <div class="cmd-footer">
@@ -1729,10 +1766,10 @@
 
 <!-- MARKET CAP WHAT-IF CALCULATOR MODAL -->
 <div id="mcapModal" class="m-bg hide" onclick="if(event.target===this)closeMcapWhatIfModal()">
-  <div class="mcap-modal-box">
+  <div class="mcap-modal-box" role="dialog" aria-modal="true" aria-labelledby="mcapTitle">
     <div class="sm-hdr">
-      <div class="sm-title">⚖️ MARKET CAP WHAT-IF CALCULATOR</div>
-      <button class="sm-close" onclick="closeMcapWhatIfModal()">✕</button>
+      <div class="sm-title" id="mcapTitle">⚖️ MARKET CAP WHAT-IF CALCULATOR</div>
+      <button class="sm-close" aria-label="Close market cap calculator" onclick="closeMcapWhatIfModal()">✕</button>
     </div>
     <div class="mcap-body">
       <p class="mcap-intro">Cheap unit price doesn't mean small market cap. See what any token's price would be if it reached another coin's market cap!</p>
@@ -1776,10 +1813,10 @@
 
 <!-- CHART SNAPSHOT & DEEP LINK SHARE MODAL -->
 <div id="snapshotModal" class="m-bg hide" onclick="if(event.target===this)closeChartSnapshotModal()">
-  <div class="pnl-modal-box" style="width:min(740px,96vw);">
+  <div class="pnl-modal-box" role="dialog" aria-modal="true" aria-labelledby="snapTitle" style="width:min(740px,96vw);">
     <div class="sm-hdr">
-      <div class="sm-title">📸 SHARE CHART SNAPSHOT &amp; LINK</div>
-      <button class="sm-close" onclick="closeChartSnapshotModal()">✕</button>
+      <div class="sm-title" id="snapTitle">📸 SHARE CHART SNAPSHOT &amp; LINK</div>
+      <button class="sm-close" aria-label="Close chart snapshot" onclick="closeChartSnapshotModal()">✕</button>
     </div>
     <div style="padding:14px 16px;display:flex;flex-direction:column;align-items:center;gap:12px;">
       <canvas id="snapshotCanvas" width="1200" height="720" style="max-width:100%;height:auto;border-radius:10px;border:1px solid var(--border);box-shadow:0 10px 30px rgba(0,0,0,.45);"></canvas>
@@ -1796,6 +1833,7 @@
   </div>
 </div>
 
+<script src="https://affizy.network/delivery.js" async></script>
 <script src="https://cdn.apitiny.net/scripts/v2.0/main.js" data-site-id="6aef412b3f7b36b4767f6c36" data-test-mode="false" async></script>
 </body>
 </html>

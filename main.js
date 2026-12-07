@@ -779,6 +779,8 @@ function openTimeTravelGame(mode){
   const modal = document.getElementById('timeTravelModal');
   if(!modal) return;
   modal.classList.remove('hide');
+  const body = modal.querySelector('.tt-body');
+  if(body) body.scrollTop = 0;
 
   TT_STATE.revealed = false;
   TT_STATE.isRevealing = false;
@@ -981,8 +983,8 @@ function renderTTGameCanvas(revealCount = 0){
       const isPos = pnlUSD >= 0;
 
       pill.style.display = 'block';
-      pill.style.color = isPos ? '#3FB950' : '#F05252';
-      pill.style.borderColor = isPos ? '#3FB950' : '#F05252';
+      pill.style.color = isPos ? 'var(--green)' : 'var(--red)';
+      pill.style.borderColor = isPos ? 'var(--green)' : 'var(--red)';
       pill.textContent = `${isPos ? '+' : '-'}$${fP(Math.abs(pnlUSD))} (${isPos ? '+' : ''}${pnlPct.toFixed(1)}%)`;
     } else {
       pill.style.display = 'none';
@@ -1063,14 +1065,19 @@ function finalizeTTGameOutcome(){
     badge.textContent = isWin ? `🎉 WINNER! +${pnlPct.toFixed(1)}%` : `🛑 STOPPED OUT! ${pnlPct.toFixed(1)}%`;
   }
   if(pnlEl){
-    pnlEl.style.color = isWin ? '#3FB950' : '#F05252';
+    pnlEl.style.color = isWin ? 'var(--green)' : 'var(--red)';
     pnlEl.textContent = `${pnlUSD >= 0 ? '+' : '-'}$${fP(Math.abs(pnlUSD))} USD (Bankroll: $${fP(TT_STATE.bankroll)})`;
   }
   if(title) title.textContent = `🚀 UNMASKED ASSET: ${sc.realAsset} — ${sc.realDate}`;
   if(body)  body.innerHTML = `<b>Trader Takeaway:</b> ${escHtml(sc.takeaway)}`;
 
   if(deck) deck.style.display = 'none';
-  if(outBox) outBox.style.display = 'flex';
+  if(outBox){
+    outBox.style.display = 'flex';
+    /* The pinned header leaves less room; finish the reveal at the result. */
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    outBox.scrollIntoView({behavior: reduceMotion ? 'auto' : 'smooth', block:'nearest'});
+  }
 
   const btn = document.getElementById('ttRevealBtn');
   if(btn){
@@ -1114,6 +1121,10 @@ function nextTTGameScenario(){
 
   updateTTGameUI();
   renderTTGameCanvas(0);
+
+  /* A new scenario starts at the top, not where the last result ended. */
+  const body = document.querySelector('#timeTravelModal .tt-body');
+  if(body) body.scrollTop = 0;
 }
 
 function shareTTGamePnL(){
@@ -1316,6 +1327,10 @@ function renderPatternGuide(filterCat = 'all', searchTerm = '', highlightId = ''
   const grid = document.getElementById('patGuideGrid');
   if(!grid) return;
 
+  /* New result set starts at the top instead of inheriting a deep scroll. */
+  const scrollBody = grid.closest('.pat-guide-body');
+  if(scrollBody) scrollBody.scrollTop = 0;
+
   const q = (searchTerm || '').toLowerCase().trim();
   const list = PATTERN_GUIDE_DATA.filter(p => {
     const matchCat = (filterCat === 'all') || (p.category === filterCat) || (p.tag === filterCat);
@@ -1357,7 +1372,18 @@ function renderPatternGuide(filterCat = 'all', searchTerm = '', highlightId = ''
   if(highlightId){
     setTimeout(() => {
       const el = document.querySelector('.pat-card.highlighted');
-      if(el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const body = el && el.closest('.pat-guide-body');
+      if(!el) return;
+      if(!body){
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      /* Align the card's top just below the sticky search/filter bar so its
+         name is never hidden behind it, especially in short landscape. */
+      const subbar = document.querySelector('.pat-guide-subbar');
+      const top = body.scrollTop + el.getBoundingClientRect().top - body.getBoundingClientRect().top - (subbar ? subbar.offsetHeight : 0);
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      body.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? 'auto' : 'smooth' });
     }, 150);
   }
 }
@@ -1366,6 +1392,8 @@ function openPatternGuideModal(searchOrId = ''){
   const modal = document.getElementById('patternGuideModal');
   if(!modal) return;
   modal.classList.remove('hide');
+  const body = modal.querySelector('.pat-guide-body');
+  if(body) body.scrollTop = 0;
 
   let cleanId = '';
   if(typeof searchOrId === 'string' && searchOrId.trim()){
@@ -3575,14 +3603,14 @@ async function doSearch(q){
         const abbr = escHtml(sym.substring(0, 3));
         const safeThumb = safeUrl(c.thumb);
         const img = safeThumb
-          ? `<img class="sd-img" src="${escHtml(safeThumb)}" alt="" onerror="this.outerHTML='<div class=sd-fb style=background:${col}22;color:${col};>${abbr}</div>'">`
-          : `<div class="sd-fb" style="background:${col}22;color:${col};">${abbr}</div>`;
+          ? `<img class="sd-img" src="${escHtml(safeThumb)}" alt="" onerror="this.outerHTML='<div class=sd-fb style=background:${col}22;color:var(--text);>${abbr}</div>'">`
+          : `<div class="sd-fb" style="background:${col}22;color:var(--text);">${abbr}</div>`;
         const price = d.price;
         const change = d.change;
         const coinId = c.id || sym.toLowerCase();
         const safeName = c.name || sym;
         return `<div class="sd-r">
-          <div style="display:flex;align-items:center;gap:9px;flex:1;min-width:0;cursor:pointer;"
+          <div class="sd-open" role="button" tabindex="0" style="display:flex;align-items:center;gap:9px;flex:1;min-width:0;cursor:pointer;"
                onclick="selectCoin('${escJs(coinId)}','${escJs(safeName)}','${escJs(sym)}','${escJs(safeThumb)}',${Number(price)||0});clearSearch();">
             ${img}
             <div class="sd-info">
@@ -3610,7 +3638,11 @@ function clearSearch(){
   if(inp) inp.value='';
   const xBtn = document.getElementById('sbXBtn');
   if(xBtn) xBtn.style.display='none';
-  document.getElementById('sbDrop')?.classList.remove('show');
+  const drop = document.getElementById('sbDrop');
+  /* Keyboard selection hides the dropdown; return focus to the search box
+     instead of dropping the user back to <body>. */
+  if(drop && drop.contains(document.activeElement) && inp) inp.focus({preventScroll:true});
+  drop?.classList.remove('show');
 }
 
 async function sbAddWL(id,name,sym,img,btn){
@@ -3724,16 +3756,23 @@ function removeFromWL(id,e){
 function renderWL(prev){
   const el=document.getElementById('wlList');
   if(!el) return;
+  /* Prices re-render this list every few seconds. Keep keyboard focus on the
+     equivalent control instead of dropping it to <body> on each tick. */
+  const active=document.activeElement;
+  const activeRow=active&&el.contains(active)?active.closest('.cc'):null;
+  const focusSnap=activeRow?{sym:activeRow.getAttribute('data-sym'),cls:(active.className||'').split(' ')[0]}:null;
   el.innerHTML=ST.wl.map((c,i)=>{
     const on=c.id===ST.coin.id?' on':'',col=rc(c.symbol||'');
     const sign=c.change>=0?'+':'',cls=c.change>=0?'pos':'neg';
     const fl=prev&&prev[c.id]&&c.price>0?(c.price>prev[c.id]?' flash-up':c.price<prev[c.id]?' flash-down':''):'';
     const abbr=escHtml((c.symbol||'?').substring(0,3));
     const safeImg=safeUrl(c.image);
-    const img=safeImg?`<img class="cc-img" src="${escHtml(safeImg)}" alt="" onerror="this.outerHTML='<div class=cc-fb style=background:${col}22;color:${col};>${abbr}</div>'">`:`<div class="cc-fb" style="background:${col}22;color:${col};">${abbr}</div>`;
-    return`<div class="cc${on}${fl}" data-sym="${escHtml((c.symbol||'').toUpperCase())}" onclick="selectCoinByIdx(${i})">${img}
-      <div class="cc-info"><div class="cc-name">${escHtml(c.name||c.symbol||'')}</div><div class="cc-sym">${escHtml(c.symbol||'')}/USD</div></div>
-      <div class="cc-r"><div class="cc-price">${c.price?'$'+fP(c.price):'—'}</div><div class="cc-chg ${cls}">${c.price?sign+(c.change||0).toFixed(2)+'%':'—'}</div></div>
+    const img=safeImg?`<img class="cc-img" src="${escHtml(safeImg)}" alt="" onerror="this.outerHTML='<div class=cc-fb style=background:${col}22;color:var(--text);>${abbr}</div>'">`:`<div class="cc-fb" style="background:${col}22;color:var(--text);">${abbr}</div>`;
+    return`<div class="cc${on}${fl}" data-sym="${escHtml((c.symbol||'').toUpperCase())}" onclick="selectCoinByIdx(${i})">
+      <button type="button" class="cc-open"${on ? ' aria-current="true"' : ''} onclick="event.stopPropagation();selectCoinByIdx(${i})">${img}
+      <span class="cc-info"><span class="cc-name">${escHtml(c.name||c.symbol||'')}</span><span class="cc-sym">${escHtml(c.symbol||'')}/USD</span></span>
+      <span class="cc-r"><span class="cc-price">${c.price?'$'+fP(c.price):'—'}</span><span class="cc-chg ${cls}">${c.price?sign+(c.change||0).toFixed(2)+'%':'—'}</span></span>
+      </button>
       <div class="cc-move-btns" onclick="event.stopPropagation()">
         <button class="cc-mv" onclick="moveWLItem(${i},-1,event)" title="Move up">▲</button>
         <button class="cc-mv" onclick="moveWLItem(${i},1,event)" title="Move down">▼</button>
@@ -3745,6 +3784,14 @@ function renderWL(prev){
         onclick="event.stopPropagation()">ℹ info</button>
     </div>`;
   }).join('');
+  if(focusSnap&&focusSnap.sym){
+    for(const row of el.querySelectorAll('.cc')){
+      if(row.getAttribute('data-sym')!==focusSnap.sym) continue;
+      const target=focusSnap.cls==='cc'?row:row.querySelector('.'+focusSnap.cls);
+      if(target&&target.focus) target.focus({preventScroll:true});
+      break;
+    }
+  }
 }
 
 async function selectCoinByIdx(i){
@@ -3842,7 +3889,7 @@ async function loadTrending(){
             const ch = c.data?.price_change_percentage_24h?.usd;
             const id = c.id || sym.toLowerCase();
             const nm = c.name || sym;
-            return `<div class="tr-r" onclick="selectCoin('${escJs(id)}','${escJs(nm)}','${escJs(sym)}','${escJs(img)}')">
+            return `<div class="tr-r" role="button" tabindex="0" onclick="selectCoin('${escJs(id)}','${escJs(nm)}','${escJs(sym)}','${escJs(img)}')">
               <span class="tr-n">${i+1}</span>
               <img class="tr-img" src="${escHtml(img)}" alt="" onerror="this.style.display='none'">
               <span class="tr-name">${escHtml(nm)}</span>
@@ -3866,7 +3913,7 @@ async function loadTrending(){
       const ch = c.change;
       const img = safeUrl(c.image || `https://assets.coincap.io/assets/icons/${sym.toLowerCase()}@2x.png`);
       const nm = c.name || sym;
-      return `<div class="tr-r" onclick="selectCoin('${escJs(c.id)}','${escJs(nm)}','${escJs(sym)}','${escJs(img)}',${Number(c.price)||0})">
+      return `<div class="tr-r" role="button" tabindex="0" onclick="selectCoin('${escJs(c.id)}','${escJs(nm)}','${escJs(sym)}','${escJs(img)}',${Number(c.price)||0})">
         <span class="tr-n">${i+1}</span>
         <img class="tr-img" src="${escHtml(img)}" alt="" onerror="this.style.display='none'">
         <span class="tr-name">${escHtml(nm)}</span>
@@ -4246,8 +4293,8 @@ function renderModal(){
     const abbr=escHtml((sym||'?').substring(0,3));
     const safeImg=safeUrl(c.image);
     const img=safeImg
-      ?`<img class="tc-img" src="${escHtml(safeImg)}" alt="" onerror="this.outerHTML='<div class=tc-fb style=background:${col}22;color:${col};>${abbr}</div>'">`
-      :`<div class="tc-fb" style="background:${col}22;color:${col};">${abbr}</div>`;
+      ?`<img class="tc-img" src="${escHtml(safeImg)}" alt="" onerror="this.outerHTML='<div class=tc-fb style=background:${col}22;color:var(--text);>${abbr}</div>'">`
+      :`<div class="tc-fb" style="background:${col}22;color:var(--text);">${abbr}</div>`;
     const ch=c.change;
     const chStr=ch!=null?`<span class="tc-ch ${ch>=0?'pos':'neg'}">${ch>=0?'+':''}${ch.toFixed(2)}%</span>`:'';
     return`<div class="tc${inW?' wl':''}">
@@ -4973,7 +5020,9 @@ async function loadFearGreed(){
 
     // Color based on score
     const col = score<=25?'#F05252':score<=45?'#ff9600':score<=55?'#ffc800':score<=75?'#a8e063':'#3FB950';
-    _lastFG = { score, col };
+    /* Canvas needs concrete colours; text uses tokens so light mode stays readable. */
+    const textCol = score<=25?'var(--score-fear)':score<=45?'var(--score-caution)':score<=55?'var(--score-neutral)':score<=75?'var(--score-greed)':'var(--score-extreme)';
+    _lastFG = { score, col, textCol };
 
     // Update text elements
     const scoreEl=document.getElementById('fgScore');
@@ -4981,8 +5030,8 @@ async function loadFearGreed(){
     const updEl  =document.getElementById('fgUpdated');
     const prevEl =document.getElementById('fgPrev');
     const insEl  =document.getElementById('fgInsight');
-    if(scoreEl){scoreEl.textContent=score;scoreEl.style.color=col;}
-    if(labelEl){labelEl.textContent=label;labelEl.style.color=col;}
+    if(scoreEl){scoreEl.textContent=score;scoreEl.style.color=textCol;}
+    if(labelEl){labelEl.textContent=label;labelEl.style.color=textCol;}
     if(updEl)   updEl.textContent='Updated '+dateStr;
     if(prevEl&&prev){
       const ps=parseInt(prev.value),diff=score-ps;
@@ -6660,6 +6709,7 @@ function openTradeHistoryModal(){
     listEl.innerHTML = html;
   }
   modal.classList.remove('hide');
+  listEl.scrollTop = 0;
 }
 function closeTradeHistoryModal(){
   document.getElementById('ptHistoryModal')?.classList.add('hide');
@@ -6974,6 +7024,8 @@ function openPnLModal(trade){
   renderActivePnLCard();
 
   modal.classList.remove('hide');
+  const body = modal.querySelector('.pnl-body');
+  if(body) body.scrollTop = 0;
 }
 
 function selectPnLCard(index){
@@ -7784,6 +7836,8 @@ function openSettings(){
   const pat = document.getElementById('smPatternToggle');
   if(pat) pat.checked = ST.showPatterns;
   modal.classList.remove('hide');
+  const smBody = modal.querySelector('.sm-body');
+  if(smBody) smBody.scrollTop = 0;
 }
 function closeSettings(){
   const modal = document.getElementById('settingsModal');
@@ -8566,6 +8620,14 @@ function activateIndicator(name){
 
 /* ══════════════════ TABS / THEME / CHECKLIST ══════════════════ */
 let _lastMobileView = 'market';
+/* One owner for the header's selected section: class and aria-current move together. */
+function setNavOn(btn, on){
+  if(!btn) return;
+  btn.classList.toggle('on', !!on);
+  if(on) btn.setAttribute('aria-current', 'page');
+  else btn.removeAttribute('aria-current');
+}
+
 function showMobileMarketView(){
   _lastMobileView = 'market';
   showTab('chart');
@@ -8574,10 +8636,8 @@ function showMobileMarketView(){
     layout.classList.add('mobile-view-market');
     layout.classList.remove('mobile-view-chart');
   }
-  const mktBtn = document.getElementById('navMarketBtn');
-  const chartBtn = document.getElementById('navChartBtn');
-  if(mktBtn) mktBtn.classList.add('on');
-  if(chartBtn) chartBtn.classList.remove('on');
+  setNavOn(document.getElementById('navMarketBtn'), true);
+  setNavOn(document.getElementById('navChartBtn'), false);
 }
 window.showMobileMarketView = showMobileMarketView;
 
@@ -8589,10 +8649,8 @@ function showMobileChartView(){
     layout.classList.remove('mobile-view-market');
     layout.classList.add('mobile-view-chart');
   }
-  const mktBtn = document.getElementById('navMarketBtn');
-  const chartBtn = document.getElementById('navChartBtn');
-  if(mktBtn) mktBtn.classList.remove('on');
-  if(chartBtn) chartBtn.classList.add('on');
+  setNavOn(document.getElementById('navMarketBtn'), false);
+  setNavOn(document.getElementById('navChartBtn'), true);
   setTimeout(()=>{
     if(typeof renderChart === 'function') renderChart();
   }, 60);
@@ -8614,24 +8672,24 @@ function showTab(n){
   // Sync nav buttons accurately on Desktop, Tablet, and Mobile
   document.querySelectorAll('.hdr-nav .nb').forEach(b=>{
     if(b.id === 'navMarketBtn'){
-      b.classList.toggle('on', n === 'chart' && isMobMarket);
+      setNavOn(b, n === 'chart' && isMobMarket);
       return;
     }
     if(b.id === 'navExploreBtn'){
-      b.classList.toggle('on', n === 'markets');
+      setNavOn(b, n === 'markets');
       return;
     }
     if(b.id === 'navChartBtn'){
-      b.classList.toggle('on', n === 'chart' && !isMobMarket);
+      setNavOn(b, n === 'chart' && !isMobMarket);
       return;
     }
     if(b.id === 'navPortfolioBtn'){
-      b.classList.toggle('on', n === 'portfolio');
+      setNavOn(b, n === 'portfolio');
       return;
     }
     if(b.id === 'navTradeBtn') return;
     if(b.id === 'navLearnBtn' || (b.textContent||'').includes('Learn')){
-      b.classList.toggle('on', n === 'learn');
+      setNavOn(b, n === 'learn');
     }
   });
   if(n==='chart') setTimeout(renderChart,50);
@@ -8858,9 +8916,9 @@ async function showCoinInfo(e, id, name, symbol, image){
     const safeImg = safeUrl(image);
     if(safeImg){
       wrap.innerHTML = `<img class="cip-img" src="${escHtml(safeImg)}" alt=""
-        onerror="this.outerHTML='<div class=cip-img-fb style=background:${col}22;color:${col};border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:.48rem;font-weight:900;>${abbr}</div>'">`;
+        onerror="this.outerHTML='<div class=cip-img-fb style=background:${col}22;color:var(--text);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:.48rem;font-weight:900;>${abbr}</div>'">`;
     } else {
-      wrap.innerHTML = `<div class="cip-img-fb" style="background:${col}22;color:${col};">${abbr}</div>`;
+      wrap.innerHTML = `<div class="cip-img-fb" style="background:${col}22;color:var(--text);">${abbr}</div>`;
     }
   }
   const nameEl = document.getElementById('cipName');
@@ -9299,8 +9357,10 @@ document.addEventListener('keydown', (e) => {
   const tag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) {
     if (e.key === 'Escape') {
-      document.activeElement.blur();
-      if (typeof window.closeCommandPalette === 'function') window.closeCommandPalette();
+      /* Dismissing results keeps focus in the box; only blur when there was
+         nothing open to dismiss. */
+      if (document.getElementById('sbDrop')?.classList.contains('show')) clearSearch();
+      else document.activeElement.blur();
     }
     return;
   }
@@ -9311,15 +9371,9 @@ document.addEventListener('keydown', (e) => {
   }
   const k = e.key.toLowerCase();
   if (k === 'escape') {
-    closeSettings?.();
-    closeModal?.();
-    closePnLModal?.();
-    closeTradeHistoryModal?.();
-    if (typeof closeTimeTravelGame === 'function') closeTimeTravelGame();
-    if (typeof closePatternGuideModal === 'function') closePatternGuideModal();
-    if (typeof window.closeCommandPalette === 'function') window.closeCommandPalette();
-    if (typeof window.closeMcapWhatIfModal === 'function') window.closeMcapWhatIfModal();
-    if (typeof window.closeChartSnapshotModal === 'function') window.closeChartSnapshotModal();
+    /* Dialogs are owned by MODAL_CLOSE/setupModalA11y below. This handler
+       closes only the popovers and drawing tools that are not dialogs. */
+    if (document.getElementById('sbDrop')?.classList.contains('show')) clearSearch();
     if (typeof window.closeShareMenu === 'function') window.closeShareMenu();
     if (typeof window.closeComparePopover === 'function') window.closeComparePopover();
     if (typeof window.closePfTokenDropdown === 'function') window.closePfTokenDropdown();
@@ -9345,3 +9399,104 @@ document.addEventListener('keydown', (e) => {
   if (k === 't') { toggleTheme?.(); return; }
 });
 
+
+/* ══════════════════ MODAL ACCESSIBILITY ══════════════════
+   The overlays already exist and are toggled with .hide. This adds the keyboard
+   contract in one place instead of in nine openers: focus moves into the dialog,
+   Tab stays inside, Escape closes, and focus returns to the trigger on close. */
+const MODAL_CLOSE = {
+  modalBg:'closeModal', settingsModal:'closeSettings', ptHistoryModal:'closeTradeHistoryModal',
+  pnlModal:'closePnLModal', timeTravelModal:'closeTimeTravelGame', patternGuideModal:'closePatternGuideModal',
+  cmdPaletteModal:'closeCommandPalette', mcapModal:'closeMcapWhatIfModal', snapshotModal:'closeChartSnapshotModal'
+};
+/* One registry drives observation, the focus trap, Escape and closing. */
+const MODAL_ROOTS = Object.keys(MODAL_CLOSE);
+const MODAL_FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+let _activeModal = null, _modalReturnFocus = null, _lastPointerTarget = null;
+document.addEventListener('pointerdown', function(e){
+  const t = e.target && e.target.closest ? e.target.closest('button,a,input,select,textarea,[role="button"],[onclick]') : null;
+  if(t && t.tabIndex >= 0) _lastPointerTarget = t;
+}, true);
+
+function modalIsOpen(el){
+  return !!el && !el.classList.contains('hide') && el.getClientRects().length > 0;
+}
+function openModalEl(){
+  for(const id of MODAL_ROOTS){ const el = document.getElementById(id); if(modalIsOpen(el)) return el; }
+  return null;
+}
+function modalBox(root){ return root.querySelector('[role="dialog"]') || root; }
+function modalFocusables(root){
+  return Array.from(modalBox(root).querySelectorAll(MODAL_FOCUSABLE)).filter(el =>
+    el.getClientRects().length > 0 && !el.closest('[aria-hidden="true"]')
+  );
+}
+function focusIntoModal(root){
+  const preferred = modalBox(root).querySelector('[data-modal-autofocus]');
+  if(preferred && preferred.getClientRects().length){ preferred.focus({preventScroll:true}); return; }
+  const items = modalFocusables(root);
+  if(items.length){ items[0].focus({preventScroll:true}); return; }
+  const box = modalBox(root);
+  if(!box.hasAttribute('tabindex')) box.setAttribute('tabindex','-1');
+  box.focus({preventScroll:true});
+}
+function syncModalState(){
+  const open = openModalEl();
+  if(open === _activeModal) return;
+  const prev = _activeModal;
+  _activeModal = open;
+  const appRoot = document.getElementById('app');
+  if(open){
+    if(!prev){
+      const active = document.activeElement;
+      _modalReturnFocus = (active && active !== document.body) ? active : _lastPointerTarget;
+      _lastPointerTarget = null;
+    }
+    /* aria-modal only guides AT; inert also removes the background from the
+       tab order and from the accessibility tree while the dialog is up. */
+    if(appRoot) appRoot.inert = true;
+    requestAnimationFrame(function(){ if(_activeModal === open) focusIntoModal(open); });
+  } else if(prev){
+    if(appRoot) appRoot.inert = false;
+    const back = _modalReturnFocus;
+    _modalReturnFocus = null;
+    if(back && back.isConnected && back.getClientRects().length) back.focus({preventScroll:true});
+  }
+}
+function setupModalA11y(){
+  MODAL_ROOTS.forEach(function(id){
+    const el = document.getElementById(id);
+    if(el) new MutationObserver(syncModalState).observe(el, {attributes:true, attributeFilter:['class']});
+  });
+  document.addEventListener('keydown', function(e){
+    if(!modalIsOpen(_activeModal)) return;
+    if(e.key === 'Escape'){
+      if(e.defaultPrevented) return;
+      const fn = MODAL_CLOSE[_activeModal.id];
+      if(fn && typeof window[fn] === 'function'){ e.preventDefault(); window[fn](); }
+      else _activeModal.classList.add('hide');
+      return;
+    }
+    if(e.key !== 'Tab') return;
+    const items = modalFocusables(_activeModal);
+    if(!items.length) return;
+    const first = items[0], last = items[items.length - 1], box = modalBox(_activeModal);
+    if(e.shiftKey && (document.activeElement === first || !box.contains(document.activeElement))){
+      e.preventDefault(); last.focus({preventScroll:true});
+    } else if(!e.shiftKey && (document.activeElement === last || !box.contains(document.activeElement))){
+      e.preventDefault(); first.focus({preventScroll:true});
+    }
+  });
+  syncModalState();
+}
+setupModalA11y();
+
+/* Delegated so Enter/Space still activates a coin row if a live price render
+   replaces the focused element between keydown and the browser's click. */
+document.addEventListener('keydown', function(e){
+  if(e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+  const row = e.target && e.target.closest ? e.target.closest('.cc-open,.sd-open,.tr-r[role="button"]') : null;
+  if(!row) return;
+  e.preventDefault();
+  row.click();
+});
