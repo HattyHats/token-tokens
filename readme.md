@@ -14,14 +14,22 @@ Welcome to **Token-Tokens**, a high-performance, real-time cryptocurrency dashbo
 - **Time Machine**: Look up historical prices for any date to see how your favorite tokens have performed over time.
 - **Watchlist Persistence**: Your custom watchlist and chart drawings are saved locally, so your workspace is always ready when you return.
 
+## Chart and paper-trading basics
+
+Choose **Beginner view** in the chart toolbar to keep the coin, timeframe and chart in focus. Open **How to read this chart** when you need the guide. **Full dashboard** restores the advanced panels without reloading the page.
+
+Paper orders are simulations. Review the coin, amount, quote age and estimated units, then confirm explicitly. If the reviewed quote expires or the price moves beyond the review tolerance, update the quote and confirm again.
+
 ## 🛠 Build & Deploy
 
-The site's source is plain static files at the repo root; `npm run build` writes them into `dist/` with content-hashed versions. `dist/` is generated — never edit it by hand.
+The site's source is plain static files at the repo root; `npm run build` writes them into `dist/` with a release hash that covers the page, scripts, styles, service worker, and static assets. `dist/` is generated — never edit it by hand.
 
 ```bash
 npm run build   # writes dist/ with content-hashed JS/CSS versions
 npm run serve   # serves the built site at http://127.0.0.1:4174
 ```
+
+The installable app caches its interface and assets for offline reopening. Market quotes still require an upstream feed; the offline shell is not a market data source.
 
 Deploys go out from this GitHub repo to Netlify, so a push is the release. `netlify.toml` runs `npm run build` and publishes `dist/`, so the domain serves the hashed build and never the repo root; `dist/` is never committed.
 

@@ -330,7 +330,7 @@
         <img class="ch-img" id="chImg" src="" alt="" style="display:none" onerror="this.style.display='none'">
         <div><div class="ch-sub" id="chSub">BTC/USD</div><div class="ch-title" id="chTitle">Bitcoin</div></div>
         <div class="ch-price" id="chPrice">$—</div>
-        <div class="ch-live-badge live" id="chLiveBadge" title="Real-Time WebSocket Feed Active"><span class="ch-live-dot"></span>LIVE</div>
+        <div class="ch-live-badge offline" id="chLiveBadge" title="Waiting for a price quote"><span class="ch-live-dot" aria-hidden="true"></span>NO QUOTE</div>
         <div class="ch-badge pos" id="chBadge">—</div>
         <div class="ch-meta"><span id="chMcap">MCap: —</span><span id="chVol">Vol 24h: —</span><span id="chATH" style="color:var(--accent3);font-size:.62rem;"></span><span id="chartSourceBadge" class="ch-src-badge" title="Chart price data source"></span></div>
       </div>
@@ -347,6 +347,9 @@
         <div class="ch-tools-actions">
           <button class="ct on" id="candleBtn" onclick="setCT('candle')">Candle</button>
           <button class="ct" id="lineBtn" onclick="setCT('line')">Line</button>
+          <button type="button" id="beginnerChartToggle" class="ct beginner-chart-button"
+            aria-controls="beginnerChartContent" aria-expanded="false" onclick="setBeginnerChart()">Beginner view</button>
+          <button type="button" class="ct beginner-chart-fit" onclick="resetChartZoom()">Fit chart</button>
           <button class="ct" id="patternBtn" onclick="togglePatternScanner()" title="Toggle AI Chart Pattern Scanner">🎯 Patterns</button>
           <div class="compare-wrap" id="compareWrap">
             <button class="ct" id="compareBtn" onclick="toggleComparePopover(event)" title="Overlay another token to compare % performance">🔀 Compare</button>
@@ -385,6 +388,21 @@
       </div>
     </div>
 
+    <section class="beginner-chart-controls" id="beginnerChartContent" aria-label="Beginner chart help" hidden>
+        <span id="beginnerChartData" role="status"></span>
+        <details id="beginnerChartGuide">
+          <summary>How to read this chart</summary>
+          <dl class="beginner-chart-guide">
+            <div><dt>Time across the bottom</dt><dd>Older prices are on the left; newer prices are on the right.</dd></div>
+            <div><dt>Price on the right</dt><dd>The numbers show the price in USD. Higher up means a higher price.</dd></div>
+            <div><dt>Choose a time range</dt><dd>1d shows up to one day; 30d shows up to 30 days. A longer range may group more time into each candle.</dd></div>
+            <div><dt>Each candle covers a period</dt><dd>The body runs from opening to closing price. The thin lines show the high and low. Green closed at or above the open; red closed below it.</dd></div>
+            <div><dt>Line is a simpler view</dt><dd>Line connects the closing prices. Switch back to Candle to see the open, high and low too.</dd></div>
+            <div><dt>Check the data label</dt><dd>The latest quote and the chart’s historical prices are separate. Last known is not a current quote; if history is unavailable, use Retry chart.</dd></div>
+          </dl>
+        </details>
+    </section>
+
     <nav id="coinNewsLinkRow" aria-label="Read coin coverage" hidden style="padding:4px 14px;border-bottom:1px solid var(--border);background:var(--bg2);flex:none">
       <a id="coinNewsLink" style="display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;border:1px solid var(--border);border-radius:6px;color:var(--text);font:600 .75rem var(--font-ui);text-decoration:none"
         ><span id="coinNewsLinkLabel"></span> <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9"/><path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a>
@@ -422,7 +440,7 @@
         <span class="pt-streak-text" id="ptStreakVal">1-Day Streak</span>
       </div>
       <div class="pt-live-ticker" id="ptLiveTicker" title="Real-Time Market Price Feed">
-        <div class="pt-live-lbl"><span class="ch-live-dot"></span> LIVE <span id="ptLiveSym">BTC</span></div>
+        <div class="pt-live-lbl"><span id="ptQuoteStatus">WAITING FOR PRICE</span> <span id="ptLiveSym">BTC</span></div>
         <div class="pt-live-val" id="ptLivePrice">$—</div>
       </div>
       <div class="pt-inputs">
@@ -439,8 +457,8 @@
         </div>
       </div>
       <div class="pt-actions">
-        <button type="button" class="pt-btn-buy" onclick="openSimPosition('long')" title="Open simulated Long position">▲ BUY / LONG</button>
-        <button type="button" class="pt-btn-sell" onclick="openSimPosition('short')" title="Open simulated Short position">▼ SELL / SHORT</button>
+        <button type="button" class="pt-btn-buy" onclick="openSimPosition('long')" title="Review a simulated Long position">▲ BUY / LONG</button>
+        <button type="button" class="pt-btn-sell" onclick="openSimPosition('short')" title="Review a simulated Short position">▼ SELL / SHORT</button>
       </div>
       <div class="pt-positions-wrap" id="ptPositionsWrap"></div>
       <div class="pt-pos-card" id="ptPosCard" style="display:none;"></div>
@@ -492,7 +510,7 @@
           <div class="sub-lbl" id="macdLbl" style="display:none">MACD (12,26,9) — <span style="color:var(--purple)">MACD</span> | <span style="color:var(--orange)">Signal</span> | Histogram</div>
           <canvas id="macdCanvas" style="display:none"></canvas>
           <div class="c-tip" id="cTip"></div>
-          <div class="c-load" id="cLoad"><div class="spin"></div><span>Fetching data…</span></div>
+          <div class="c-load" id="cLoad"><div class="spin" id="chartLoadSpin" aria-hidden="true"></div><span id="chartLoadMessage" role="status">Fetching chart data…</span><button type="button" id="chartRetry" class="ct" onclick="loadChart(ST.coin.id,ST.tf)" hidden>Retry chart</button></div>
         </div>
       </div>
 
@@ -1576,6 +1594,28 @@
 </div>
 
 
+
+<!-- PAPER TRADE REVIEW: no simulated balance changes from opening this dialog -->
+<dialog id="paperReviewDialog" class="paper-review-dialog" aria-labelledby="paperReviewTitle" aria-describedby="paperReviewDisclaimer">
+  <div class="paper-review-kicker">SIMULATION ONLY</div>
+  <h2 id="paperReviewTitle">Review paper trade</h2>
+  <p id="paperReviewDisclaimer">No real money or crypto is used. This only changes your virtual wallet after you confirm.</p>
+  <dl class="paper-review-details">
+    <dt>Coin and side</dt><dd id="paperReviewSide"></dd>
+    <dt id="paperReviewAmountLabel">Virtual amount</dt><dd id="paperReviewAmount"></dd>
+    <dt>Quote per unit</dt><dd id="paperReviewPrice"></dd>
+    <dt>Source and age</dt><dd id="paperReviewSource"></dd>
+    <dt>Units</dt><dd id="paperReviewUnits"></dd>
+    <dt>Trade settings</dt><dd id="paperReviewTargets"></dd>
+  </dl>
+  <p class="paper-review-note">The price shown here is the price used if you confirm. If it expires or moves 0.5% or more, review a new quote first.</p>
+  <p id="paperReviewStatus" class="paper-review-status" role="status" aria-live="polite"></p>
+  <div class="paper-review-actions">
+    <button type="button" id="paperReviewCancel" class="v10-btn" autofocus>Cancel</button>
+    <button type="button" id="paperReviewRefresh" class="v10-btn" hidden>Review new quote</button>
+    <button type="button" id="paperReviewConfirm" class="v10-btn accent">Confirm simulated trade</button>
+  </div>
+</dialog>
 
 <!-- PAPER TRADING LOG & PERFORMANCE MODAL -->
 <div id="ptHistoryModal" class="m-bg hide" onclick="if(event.target===this)closeTradeHistoryModal()">

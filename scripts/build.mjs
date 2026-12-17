@@ -5,8 +5,8 @@
  * Generates dist/ from the source files at the repo root:
  *   1. wipes dist/
  *   2. copies the static app (html, js, css, images, manifest, robots, sitemap)
- *   3. derives a content hash from the shipped JS + CSS
- *   4. stamps that hash onto every ?v= in index.html and the service worker cache
+ *   3. derives a release hash from the app shell and shipped assets
+ *   4. stamps that hash onto local versioned assets and the service worker cache
  *
  * Zero dependencies, so `npm run build` works without an install.
  */
@@ -30,7 +30,7 @@ const SKIP = new Set([
   'package.json', 'package-lock.json',
 ]);
 
-// These determine the version. Touch any of them and every asset URL changes.
+// These are linked with an explicit release query so the browser cannot reuse old code.
 const VERSIONED = ['main.js', 'v10-features.js', 'style.css'];
 
 const files = (await readdir(root, { withFileTypes: true }))
@@ -48,7 +48,10 @@ if (missing.length) {
 }
 
 const hash = createHash('sha256');
-for (const file of VERSIONED) hash.update(await readFile(path.join(root, file)));
+for (const file of files) {
+  hash.update(file + '\0');
+  hash.update(await readFile(path.join(root, file)));
+}
 const version = hash.digest('hex').slice(0, 10);
 
 await rm(out, { recursive: true, force: true });
@@ -62,13 +65,13 @@ for (const file of files) {
 
   if (file.endsWith('.html')) {
     const html = data.toString('utf8');
-    const stamped = html.replace(/(\?v=)[\w.-]+/g, `$1${version}`);
+    const stamped = html.replace(/(\.\/(?:style\.css|main\.js|v10-features\.js)\?v=)[\w.-]+/g, `$1${version}`);
     if (stamped === html) console.warn(`build: warn: no ?v= stamps found in ${file}`);
     data = Buffer.from(stamped, 'utf8');
   } else if (file === 'sw.js') {
     const sw = data.toString('utf8');
-    const stamped = sw.replace(/token-tokens-v[\w.-]+/g, `token-tokens-v${version}`);
-    if (stamped === sw) console.warn('build: warn: no CACHE_NAME found in sw.js');
+    const stamped = sw.replace(/(const BUILD_REV = ')[\w.-]+(';)/, `$1${version}$2`);
+    if (stamped === sw) throw new Error('build: service worker BUILD_REV marker not found');
     data = Buffer.from(stamped, 'utf8');
   }
 

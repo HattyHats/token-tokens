@@ -1509,7 +1509,7 @@
           </div>
           <div class="pf-journal-right">
             <span class="mkt-chg-pill ${cls}">${sign}$${fmtPrice(Math.abs(p.pnlUSD))} (${p.pnlPct >= 0 ? '+' : ''}${p.pnlPct.toFixed(2)}%)</span>
-            <button type="button" class="v10-btn sm danger" onclick="closeSimPosition('${safeJs(p.id)}');renderPortfolioWorkspace();">Close</button>
+            <button type="button" class="v10-btn sm danger" onclick="closeSimPosition('${safeJs(p.id)}')">Review close</button>
           </div>
         </div>`;
       }).join('');
