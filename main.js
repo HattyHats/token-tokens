@@ -3805,11 +3805,31 @@ async function selectCoinByIdx(i){
 }
 async function refreshWL(){CACHE.store={};await loadPrices();}
 
+const HATTY_COIN_COVERAGE = new Map([
+  ['cardano',['ADA','Cardano']], ['ada-cardano',['ADA','Cardano']],
+  ['bitcoin',['BTC','Bitcoin']], ['btc-bitcoin',['BTC','Bitcoin']],
+  ['solana',['SOL','Solana']], ['sol-solana',['SOL','Solana']],
+]);
 function updateHdr(c, oldPrice){
   const img=document.getElementById('chImg');
   if(c.image){img.src=c.image;img.style.display='block';}else img.style.display='none';
   document.getElementById('chSub').textContent=(c.symbol||'—').toUpperCase()+'/USD';
   document.getElementById('chTitle').textContent=c.name||'—';
+  const coinNewsLinkRow = document.getElementById('coinNewsLinkRow');
+  const coinNewsLink = document.getElementById('coinNewsLink');
+  const coinNewsLinkLabel = document.getElementById('coinNewsLinkLabel');
+  const coinNewsMatch = HATTY_COIN_COVERAGE.get(c.id);
+  if (coinNewsLinkRow && coinNewsLink && coinNewsLinkLabel) {
+    coinNewsLinkRow.hidden = !coinNewsMatch;
+    if (coinNewsMatch) {
+      const [symbol, name] = coinNewsMatch;
+      coinNewsLink.href = 'https://hattynews.org/?mode=crypto&coin=' + symbol;
+      coinNewsLinkLabel.textContent = 'Read ' + name + ' news';
+    } else {
+      coinNewsLink.removeAttribute('href');
+      coinNewsLinkLabel.textContent = '';
+    }
+  }
 
   // Keep LivePriceEngine in sync so real-time micro-ticks and streaming start immediately
   if(c.price > 0 && window.LivePriceEngine){
