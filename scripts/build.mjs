@@ -31,7 +31,7 @@ const SKIP = new Set([
 ]);
 
 // These are linked with an explicit release query so the browser cannot reuse old code.
-const VERSIONED = ['main.js', 'v10-features.js', 'style.css'];
+const VERSIONED = ['main.js', 'v10-features.js', 'chart-views.js', 'style.css'];
 
 const files = (await readdir(root, { withFileTypes: true }))
   .filter((e) => e.isFile())
@@ -65,7 +65,7 @@ for (const file of files) {
 
   if (file.endsWith('.html')) {
     const html = data.toString('utf8');
-    const stamped = html.replace(/(\.\/(?:style\.css|main\.js|v10-features\.js)\?v=)[\w.-]+/g, `$1${version}`);
+    const stamped = html.replace(/(\.\/(?:style\.css|main\.js|v10-features\.js|chart-views\.js)\?v=)[\w.-]+/g, `$1${version}`);
     if (stamped === html) console.warn(`build: warn: no ?v= stamps found in ${file}`);
     data = Buffer.from(stamped, 'utf8');
   } else if (file === 'sw.js') {

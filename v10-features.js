@@ -325,8 +325,8 @@
       toggleComparePopover();
     } else {
       // Quick cycle or prompt compare coin on mobile
-      const curSym = (ST.coin?.symbol || 'BTC').toUpperCase();
-      const target = curSym === 'BTC' ? ['ethereum', 'Ethereum', 'ETH'] : ['bitcoin', 'Bitcoin', 'BTC'];
+      const curId = compareAssetKey(ST.coin?.id, ST.coin?.symbol);
+      const target = curId === 'bitcoin' ? ['ethereum', 'Ethereum', 'ETH'] : ['bitcoin', 'Bitcoin', 'BTC'];
       setCompareCoin(target[0], target[1], target[2]);
     }
   }
@@ -1457,20 +1457,17 @@
     const positions = Array.isArray(sim.positions) ? sim.positions : [];
     const history = Array.isArray(sim.history) ? sim.history : [];
 
-    let openInvested = 0;
-    let openUnrealized = 0;
+    let unpriced = 0;
     const enrichedOpen = positions.map(pos => {
-      const curP = window.LivePriceEngine?.getLivePrice?.(pos.symbol) || pos.entryPrice;
-      const pnlPct = pos.side === 'long'
-        ? ((curP - pos.entryPrice) / pos.entryPrice) * 100
-        : ((pos.entryPrice - curP) / pos.entryPrice) * 100;
-      const pnlUSD = (pnlPct / 100) * pos.amountUSD;
-      openInvested += pos.amountUSD;
-      openUnrealized += pnlUSD;
-      return { ...pos, curP, pnlPct, pnlUSD };
+      const {price, quote, pnlPct, pnlUSD, returnTotal} = paperMark(pos);
+      if (!quote) unpriced++;
+      return {...pos, curP:price, quote, pnlPct, pnlUSD, returnTotal};
     });
 
-    const totalEquity = (sim.balance || 0) + openInvested + openUnrealized;
+    const cash = sim.balance || 0;
+    const totalEquity = cash + enrichedOpen.reduce((sum, p) => sum + p.returnTotal, 0);
+    const cashAndMargins = cash + positions.reduce((sum, p) => sum + p.amountUSD, 0);
+    const historyStart = cashAndMargins - history.reduce((sum, p) => sum + p.pnlUSD, 0);
     const totalReturnPct = ((totalEquity - 10000) / 10000) * 100;
     const wins = history.filter(t => (t.pnlUSD || 0) > 0).length;
     const losses = history.length - wins;
@@ -1480,13 +1477,13 @@
     const kpis = document.getElementById('pfPaperKpis');
     if (kpis) {
       kpis.innerHTML = `
-        <div class="mkt-kpi pf-kpi-accent"><span class="mkt-kpi-l">TOTAL SIM EQUITY</span><span class="mkt-kpi-v hl-cyan">$${fmtPrice(totalEquity)}</span><span class="pf-kpi-sub">Cash available: $${fmtPrice(sim.balance || 0)}</span></div>
+        <div class="mkt-kpi pf-kpi-accent"><span class="mkt-kpi-l">TOTAL SIM EQUITY</span><span class="mkt-kpi-v hl-cyan">$${fmtPrice(totalEquity)}</span><span class="pf-kpi-sub">Cash available: $${fmtPrice(cash)}${unpriced ? ' · ' + unpriced + ' position(s) valued at entry, no fresh price' : ''}</span></div>
         <div class="mkt-kpi"><span class="mkt-kpi-l">ALL-TIME RETURN</span><span class="mkt-kpi-v ${totalReturnPct >= 0 ? 'pos' : 'neg'}">${totalReturnPct >= 0 ? '+' : ''}${totalReturnPct.toFixed(2)}%</span><span class="pf-kpi-sub">vs $10,000 starting capital</span></div>
         <div class="mkt-kpi"><span class="mkt-kpi-l">WIN RATE</span><span class="mkt-kpi-v">${winRate.toFixed(0)}%</span><span class="pf-kpi-sub">${wins}W · ${losses}L (${history.length} closed)</span></div>
         <div class="mkt-kpi"><span class="mkt-kpi-l">BEST CLOSED TRADE</span><span class="mkt-kpi-v ${!bestTrade || bestTrade.pnlPct >= 0 ? 'pos' : 'neg'}">${bestTrade ? `${safeEsc(bestTrade.symbol)} ${bestTrade.pnlPct >= 0 ? '+' : ''}${bestTrade.pnlPct.toFixed(1)}%` : '—'}</span><span class="pf-kpi-sub">${bestTrade ? `${bestTrade.pnlUSD >= 0 ? '+' : '-'}$${fmtPrice(Math.abs(bestTrade.pnlUSD || 0))} realized` : 'No closed trades yet'}</span></div>`;
     }
 
-    drawEquityCurve(history, totalEquity);
+    drawEquityCurve(history, totalEquity, historyStart);
     renderTraderRankAndBadges(history, totalEquity, winRate);
 
     const journal = document.getElementById('pfPaperJournal');
@@ -1499,30 +1496,31 @@
         const sign = p.pnlUSD >= 0 ? '+' : '-';
         const tpTag = p.tpPrice ? `<span class="pf-tpsl-pill tp">TP $${fmtPrice(p.tpPrice)}</span>` : '';
         const slTag = p.slPrice ? `<span class="pf-tpsl-pill sl">SL $${fmtPrice(p.slPrice)}</span>` : '';
-        return `<div class="pf-hold-row">
+        return `<div class="pf-hold-row pf-practice-row">
           <div class="pf-journal-left">
             <span class="pf-side-pill ${p.side === 'long' ? 'long' : 'short'}">${p.side.toUpperCase()}</span>
             <div>
               <div class="pf-journal-title"><b>${safeEsc(p.symbol)}</b> <span class="pf-journal-amt">$${fmtPrice(p.amountUSD)}</span> ${tpTag}${slTag}</div>
-              <div class="pf-journal-meta">Entry $${fmtPrice(p.entryPrice)} → Live $${fmtPrice(p.curP)}</div>
+              <div class="pf-journal-meta">Entry $${fmtPrice(p.entryPrice)}${p.quote ? ' → Mark $' + fmtPrice(p.curP) : ' · No fresh price'}</div>
             </div>
           </div>
           <div class="pf-journal-right">
             <span class="mkt-chg-pill ${cls}">${sign}$${fmtPrice(Math.abs(p.pnlUSD))} (${p.pnlPct >= 0 ? '+' : ''}${p.pnlPct.toFixed(2)}%)</span>
             <button type="button" class="v10-btn sm danger" onclick="closeSimPosition('${safeJs(p.id)}')">Review close</button>
+            <button type="button" class="v10-btn sm" data-practice-note-id="${safeEsc(p.id)}">${p.practiceNote ? 'Edit note' : 'Add note'}</button>
           </div>
         </div>`;
       }).join('');
     }
     if (history.length) {
       html += `<div class="pf-journal-sec-lbl">CLOSED TRADE JOURNAL (${history.length})</div>`;
-      html += history.slice().reverse().slice(0, 30).map((t, revIdx) => {
+      html += history.slice().reverse().map((t, revIdx) => {
         const origIdx = history.length - 1 - revIdx;
         const cls = (t.pnlUSD || 0) >= 0 ? 'pos' : 'neg';
         const sign = (t.pnlUSD || 0) >= 0 ? '+' : '-';
         const ts = t.exitTime || t.closedAt;
         const dt = ts ? new Date(ts).toLocaleDateString() : '';
-        return `<div class="pf-hold-row">
+        return `<div class="pf-hold-row pf-practice-row">
           <div class="pf-journal-left">
             <span class="pf-side-pill ${t.side === 'short' ? 'short' : 'long'}">${(t.side || 'long').toUpperCase()}</span>
             <div>
@@ -1533,6 +1531,7 @@
           <div class="pf-journal-right">
             <span class="mkt-chg-pill ${cls}">${sign}$${fmtPrice(Math.abs(t.pnlUSD || 0))} (${(t.pnlPct || 0) >= 0 ? '+' : ''}${(t.pnlPct || 0).toFixed(2)}%)</span>
             <button type="button" class="v10-btn sm" onclick="openPnLModal(SIM.history[${origIdx}])" title="Share PnL Flex Card">📸 Card</button>
+            <button type="button" class="v10-btn sm" data-practice-note-id="${safeEsc(t.id)}">${t.practiceNote ? 'Edit note' : 'Add note'}</button>
           </div>
         </div>`;
       }).join('');
@@ -1545,9 +1544,13 @@
       </div>`;
     }
     journal.innerHTML = html;
+    journal.onclick = (event) => {
+      const button = event.target.closest('[data-practice-note-id]');
+      if (button) openPracticeNote(button.dataset.practiceNoteId);
+    };
   }
 
-  function drawEquityCurve(history, currentEquity) {
+  function drawEquityCurve(history, currentEquity, historyStart = 10000) {
     const canvas = document.getElementById('pfEquityCanvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -1555,8 +1558,8 @@
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
     ctx.clearRect(0, 0, W, H);
 
-    let eq = 10000;
-    const pts = [10000];
+    let eq = historyStart;
+    const pts = [historyStart];
     history.forEach(t => {
       eq = Math.max(0, eq + (t.pnlUSD || 0));
       pts.push(eq);
@@ -1922,8 +1925,10 @@
   const CMP = {
     coin: null, // { id, name, symbol }
     candles: [],
-    cache: {},
+    cache: new Map(),
     reqId: 0,
+    dataTf: null,
+    status: '',
     lastPct: null
   };
 
@@ -1935,124 +1940,215 @@
     if (!resEl) return;
     const q = (inp?.value || '').trim().toLowerCase();
     if (!q) { resEl.innerHTML = ''; return; }
-    const hits = getTickerPool()
+    const hits = getCompareTickerPool()
       .filter(t => t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q))
       .slice(0, 8);
     if (!hits.length) {
       resEl.innerHTML = '<div style="padding:6px;font-size:.68rem;color:var(--text3);">No matching symbols</div>';
       return;
     }
-    resEl.innerHTML = hits.map(t => `<button type="button" class="compare-res-btn" onclick="setCompareCoin('${safeJs(t.id)}','${safeJs(t.name)}','${safeJs(t.symbol)}')">
-      <span><b>${safeEsc(t.symbol)}</b> · ${safeEsc(t.name)}</span>
-      <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.64rem;color:var(--text3);">${t.price ? '$' + fmtPrice(t.price) : ''}</span>
-    </button>`).join('');
+    const list = document.createDocumentFragment();
+    for (const token of hits) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'compare-res-btn';
+      button.onclick = () => setCompareCoin(token.id, token.name, token.symbol);
+      const title = document.createElement('span');
+      const symbol = document.createElement('b');
+      symbol.textContent = token.symbol;
+      title.append(symbol, ` · ${token.name}`);
+      const price = document.createElement('span');
+      price.style.cssText = 'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.64rem;color:var(--text3);';
+      price.textContent = token.price ? '$' + fmtPrice(token.price) : '';
+      button.append(title, price);
+      list.append(button);
+    }
+    resEl.replaceChildren(list);
   }
 
-  async function fetchCompareCandles(id, sym, tf) {
-    const cacheKey = `${sym}:${tf}`;
-    if (CMP.cache[cacheKey] && (Date.now() - CMP.cache[cacheKey].ts < 120000)) {
-      return CMP.cache[cacheKey].candles;
+  function compareAssetKey(id, symbol) {
+    const key = String(id || '').trim().toLowerCase();
+    const sym = String(symbol || '').trim().toUpperCase();
+    if (typeof knownExchangeAsset === 'function' && typeof CC_SYM !== 'undefined' && knownExchangeAsset(key, sym)) {
+      const prefix = sym.toLowerCase() + '-';
+      const canonical = key.slice(prefix.length);
+      if (key.startsWith(prefix) && Object.hasOwn(CC_SYM, canonical) && CC_SYM[canonical] === sym) return canonical;
     }
-    const s = (sym || 'BTC').toUpperCase();
-    let candles = [];
+    return key;
+  }
 
-    // 1. Coinbase Exchange — match exact visible ST.candles range so compare spans edge-to-edge
-    try {
-      const onCb = typeof hasCoinbaseUSD === 'function' ? await hasCoinbaseUSD(s) : true;
-      if (onCb) {
-        const granMap = { '1': 300, '7': 3600, '30': 21600, '90': 86400, '365': 86400, '1825': 86400, 'max': 86400 };
-        const gran = granMap[tf] || 86400;
-        const days = tf === 'max' ? 1400 : (parseInt(tf, 10) || 30);
-        const nowSec = Math.floor(Date.now() / 1000);
-        const hasMainRange = typeof ST !== 'undefined' && Array.isArray(ST.candles) && ST.candles.length >= 2;
-        const startSec = hasMainRange
-          ? Math.min(nowSec - days * 86400, Math.floor(ST.candles[0].t / 1000) - gran)
-          : (nowSec - days * 86400);
-        const maxPerReq = 300 * gran;
-        const batches = Math.min(5, Math.max(1, Math.ceil((nowSec - startSec) / maxPerReq)));
-        const reqs = [];
-        for (let b = 0; b < batches; b++) {
-          const eSec = nowSec - b * maxPerReq;
-          const sSec = Math.max(startSec, eSec - maxPerReq);
-          const u = `https://api.exchange.coinbase.com/products/${s}-USD/candles?granularity=${gran}&start=${new Date(sSec * 1000).toISOString()}&end=${new Date(eSec * 1000).toISOString()}`;
-          reqs.push(fetch(u).then(r => r.ok ? r.json() : []).catch(() => []));
-        }
-        const rows = (await Promise.all(reqs)).flat().filter(r => Array.isArray(r) && r.length >= 5 && r[4] > 0);
-        const seen = new Set();
-        rows.forEach(r => {
-          if (!seen.has(r[0])) {
-            seen.add(r[0]);
-            candles.push({ t: r[0] * 1000, c: parseFloat(r[4]) });
-          }
+  function getCompareTickerPool() {
+    const seen = new Map();
+    const groups = [
+      typeof POPULAR_TOKENS !== 'undefined' ? POPULAR_TOKENS : [],
+      typeof FallbackMarketEngine !== 'undefined' ? FallbackMarketEngine._tickers?.slice(0, 600) : [],
+      ST.wl, [ST.coin]
+    ];
+    for (const group of groups) {
+      for (const item of group || []) {
+        if (!item?.id || !item.symbol) continue;
+        const key = compareAssetKey(item.id, item.symbol);
+        if (!seen.has(key)) seen.set(key, {
+          id: item.id, name: item.name || item.symbol, symbol: item.symbol.toUpperCase(),
+          price: item.price ?? item.quotes?.USD?.price ?? null
         });
-        candles.sort((a, b) => a.t - b.t);
       }
-    } catch (e) {}
+    }
+    return [...seen.values()];
+  }
 
-    // 2. Kraken Fallback
-    if (candles.length < 5) {
-      try {
-        const kPair = (typeof KRAKEN_PAIRS !== 'undefined' && KRAKEN_PAIRS[s])
-          || (s === 'DOGE' ? 'XDGUSD' : (s === 'BTC' ? 'XXBTZUSD' : s + 'USD'));
-        const kInt = tf === '1' ? 15 : (tf === '7' ? 60 : (tf === '30' ? 240 : (tf === '1825' || tf === 'max' ? 10080 : 1440)));
-        const res = await fetch(`https://api.kraken.com/0/public/OHLC?pair=${kPair}&interval=${kInt}`);
-        if (res.ok) {
-          const j = await res.json();
-          const key = Object.keys(j.result || {}).find(k => k !== 'last');
-          const arr = j.result?.[key];
-          if (Array.isArray(arr) && arr.length) {
-            candles = arr.map(r => ({ t: r[0] * 1000, c: parseFloat(r[4]) })).filter(x => x.c > 0);
-          }
-        }
-      } catch (e) {}
+  function resolveCompareId(id) {
+    const q = String(id || '').trim().toLowerCase();
+    if (!q) return null;
+    const hit = getCompareTickerPool().find(item => compareAssetKey(item.id, item.symbol) === compareAssetKey(q, item.symbol));
+    if (hit) return hit;
+    // Saved links use an exact asset ID; don't resolve arbitrary parts of an ID by ticker.
+    if (typeof CC_SYM !== 'undefined' && Object.hasOwn(CC_SYM, q)) {
+      return { id: q, name: q.replace(/-/g, ' '), symbol: CC_SYM[q] };
+    }
+    return null;
+  }
+
+  function compareCadence(rows) {
+    const diffs = [];
+    for (let i = 1; i < rows.length; i++) {
+      const diff = rows[i].t - rows[i - 1].t;
+      if (Number.isFinite(diff) && diff > 0) diffs.push(diff);
+    }
+    diffs.sort((a, b) => a - b);
+    return diffs.length ? diffs[Math.floor((diffs.length - 1) / 2)] : 0;
+  }
+
+  function cleanCompareRows(rows, tf, now, cadence = 0) {
+    const days = Number(tf);
+    const cutoff = days > 0 ? now - days * 86400000 : 0;
+    const unique = new Map();
+    for (const row of rows) {
+      const t = Number(row?.t), c = Number(row?.c);
+      if (Number.isFinite(t) && t > 0 && t >= cutoff && t <= now && Number.isFinite(c) && c > 0) unique.set(t, { t, c });
+    }
+    const sorted = [...unique.values()].sort((a, b) => a.t - b.t);
+    const gap = (cadence || compareCadence(sorted)) * 1.75;
+    let segment = 0;
+    return sorted.map((row, i) => {
+      if (i && row.t - sorted[i - 1].t > gap) segment++;
+      return { ...row, segment };
+    });
+  }
+
+  async function fetchCompareCandles(asset, tf, current) {
+    const id = compareAssetKey(asset.id, asset.symbol);
+    const key = JSON.stringify([id, tf]);
+    const cached = CMP.cache.get(key);
+    if (cached && Date.now() - cached.ts < 120000) return cached.candles;
+    if (!current()) return [];
+    const symbol = asset.symbol.toUpperCase();
+    const now = Date.now(), nowSec = Math.floor(now / 1000);
+    const exactExchange = typeof knownExchangeAsset === 'function' && knownExchangeAsset(asset.id, symbol);
+    const gran = CB_GRANULARITY[tf] || 86400;
+    const krakenMinutes = KRAKEN_INTERVAL[tf] || 1440;
+    const days = tf === 'max' ? 3000 : (Number(tf) || 30);
+    const marketFetch = (url) => fetchMarketRequest(url).then(r => r.ok ? r.json() : null).catch(() => null);
+    async function coinbase() {
+      if (!current() || !exactExchange || !await hasCoinbaseUSD(symbol) || !current()) return [];
+      const range = 300 * gran;
+      const requests = [];
+      const batches = Math.min(10, Math.ceil(days * 86400 / range));
+      for (let b = 0; b < batches; b++) {
+        const end = nowSec - b * range;
+        const start = Math.max(0, end - range);
+        requests.push(marketFetch(`https://api.exchange.coinbase.com/products/${symbol}-USD/candles?granularity=${gran}&start=${new Date(start * 1000).toISOString()}&end=${new Date(end * 1000).toISOString()}`));
+      }
+      const raw = (await Promise.all(requests)).filter(Array.isArray).flat();
+      return cleanCompareRows(raw.map(r => ({ t: r?.[0] * 1000, c: r?.[4] })), tf, now, gran * 1000);
+    }
+    async function kraken() {
+      if (!current() || !exactExchange) return [];
+      const pair = KRAKEN_PAIRS[symbol] || (symbol === 'DOGE' ? 'XDGUSD' : (symbol === 'BTC' ? 'XXBTZUSD' : symbol + 'USD'));
+      const res = await marketFetch(`https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=${krakenMinutes}`);
+      const result = res?.result;
+      const arr = result?.[Object.keys(result).find(k => k !== 'last')];
+      return cleanCompareRows(Array.isArray(arr) ? arr.map(r => ({ t: r?.[0] * 1000, c: r?.[4] })) : [], tf, now, krakenMinutes * 60000);
+    }
+    async function gecko() {
+      if (!current() || !id || typeof cgFetch !== 'function') return [];
+      const cgDays = tf === 'max' || tf === '1825' ? 'max' : days;
+      const data = await cgFetch(`/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=${cgDays}`, 180000, AbortSignal.timeout(8000)).catch(() => null);
+      return cleanCompareRows(Array.isArray(data?.prices) ? data.prices.map(p => ({ t: p?.[0], c: p?.[1] })) : [], tf, now);
     }
 
-    // 3. CoinGecko fallback
-    if (candles.length < 5 && typeof cgFetch === 'function') {
+    let candles = [];
+    const providers = tf === 'max' ? [kraken, coinbase, gecko] : [coinbase, kraken, gecko];
+    for (const load of providers) {
+      if (!current()) return [];
       try {
-        const days = tf === 'max' ? 'max' : (parseInt(tf, 10) || 30);
-        const j = await cgFetch(`/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=${days}`, 180000);
-        if (j && Array.isArray(j.prices)) {
-          candles = j.prices.map(p => ({ t: p[0], c: p[1] })).filter(x => x.c > 0);
+        const rows = await load();
+        if (rows.length > candles.length) candles = rows;
+        if (rows.length >= 2 && rows.some((row, i) => i && row.segment === rows[i - 1].segment)) {
+          candles = rows;
+          break;
         }
-      } catch (e) {}
+      } catch (_) {}
     }
-
-    if (candles.length >= 2) {
-      CMP.cache[cacheKey] = { ts: Date.now(), candles };
+    if (current() && candles.length >= 2) {
+      CMP.cache.delete(key);
+      CMP.cache.set(key, { ts: Date.now(), candles });
+      if (CMP.cache.size > 48) CMP.cache.delete(CMP.cache.keys().next().value);
     }
     return candles;
   }
 
+  function showCompareStatus(status, pct = null) {
+    if (CMP.status === status && (
+      CMP.lastPct === pct || (CMP.lastPct != null && pct != null && Math.abs(CMP.lastPct - pct) < 0.05)
+    )) return;
+    CMP.status = status;
+    CMP.lastPct = pct;
+    updateCompareUI();
+  }
+
+  async function loadComparison(notifyFailure = false) {
+    const asset = CMP.coin;
+    if (!asset) return;
+    const tf = String(ST.tf || '30');
+    const req = ++CMP.reqId;
+    CMP.candles = [];
+    CMP.dataTf = null;
+    showCompareStatus('loading');
+    if (notifyFailure && typeof renderChart === 'function') renderChart();
+    const current = () => req === CMP.reqId && CMP.coin === asset && String(ST.tf || '30') === tf;
+    const data = await fetchCompareCandles(asset, tf, current);
+    if (!current()) return;
+    CMP.candles = data;
+    CMP.dataTf = tf;
+    showCompareStatus(data.length >= 2 ? '' : 'unavailable');
+    if (notifyFailure && data.length < 2) {
+      notify('Compare Unavailable', `Historical chart feed unavailable for ${asset.name} on this timeframe.`, 'warn', 2600);
+    }
+    if (typeof renderChart === 'function') renderChart();
+  }
+
   async function setCompareCoin(id, name, sym) {
     const s = (sym || id || '').toUpperCase();
-    if (typeof ST !== 'undefined' && ST.coin && (ST.coin.symbol || '').toUpperCase() === s) {
-      notify('Same Coin', `You are already viewing ${s}. Pick a different coin to compare!`, 'info', 2400);
+    if (!compareAssetKey(id, s)) return;
+    if (ST.coin && compareAssetKey(ST.coin.id, ST.coin.symbol) === compareAssetKey(id, s)) {
+      notify('Same Coin', `You are already viewing ${ST.coin.name || s}. Pick a different coin to compare.`, 'info', 2400);
       closeComparePopover();
       return;
     }
     CMP.coin = { id, name: name || s, symbol: s };
-    CMP.candles = [];
-    const req = ++CMP.reqId;
     closeComparePopover();
     updateCompareUI();
     syncUrlParams();
-
-    const data = await fetchCompareCandles(id, s, ST.tf || '30');
-    if (req !== CMP.reqId) return;
-    CMP.candles = data;
-    if (!data.length) {
-      notify('Compare Unavailable', `Historical chart feed unavailable for ${s} on this timeframe.`, 'warn', 2600);
-    } else {
-      notify('🔀 Compare Active', `Overlaying ${s} % performance on ${ST.coin?.symbol || 'chart'}.`, 'success', 2400);
-    }
-    updateCompareUI();
-    if (typeof renderChart === 'function') renderChart();
+    await loadComparison(true);
   }
 
   function clearCompareCoin() {
+    ++CMP.reqId;
     CMP.coin = null;
     CMP.candles = [];
+    CMP.dataTf = null;
+    CMP.status = '';
     CMP.lastPct = null;
     closeComparePopover();
     updateCompareUI();
@@ -2062,16 +2158,11 @@
 
   async function onCoinChangedCompare() {
     if (!CMP.coin) return;
-    if (ST.coin && (ST.coin.symbol || '').toUpperCase() === CMP.coin.symbol) {
+    if (ST.coin && compareAssetKey(ST.coin.id, ST.coin.symbol) === compareAssetKey(CMP.coin.id, CMP.coin.symbol)) {
       clearCompareCoin();
       return;
     }
-    const req = ++CMP.reqId;
-    const data = await fetchCompareCandles(CMP.coin.id, CMP.coin.symbol, ST.tf || '30');
-    if (req !== CMP.reqId) return;
-    CMP.candles = data;
-    updateCompareUI();
-    if (typeof renderChart === 'function') renderChart();
+    await loadComparison();
   }
 
   function updateCompareUI() {
@@ -2082,47 +2173,68 @@
     if (clr) clr.style.display = CMP.coin ? 'block' : 'none';
     if (chip) {
       if (CMP.coin) {
-        const pctStr = CMP.lastPct != null ? ` (${CMP.lastPct >= 0 ? '+' : ''}${CMP.lastPct.toFixed(1)}%)` : '';
+        const suffix = {
+          loading: ' · Loading…', unavailable: ' · Unavailable', noOverlap: ' · No overlap'
+        }[CMP.status] || (CMP.lastPct != null ? ` (${CMP.lastPct >= 0 ? '+' : ''}${CMP.lastPct.toFixed(1)}%)` : '');
         chip.style.display = 'inline-flex';
-        chip.innerHTML = `vs ${safeEsc(CMP.coin.symbol)}${safeEsc(pctStr)} <button type="button" onclick="clearCompareCoin()" title="Remove comparison">✕</button>`;
+        chip.title = CMP.status === 'noOverlap' ? `${CMP.coin.name}: not enough overlapping history in this visible range.`
+          : CMP.status === 'unavailable' ? `${CMP.coin.name}: historical feed unavailable.` : CMP.coin.name;
+        let label = chip.querySelector('span');
+        if (!label) {
+          label = document.createElement('span');
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.title = 'Remove comparison';
+          remove.setAttribute('aria-label', 'Remove comparison');
+          remove.textContent = '✕';
+          remove.onclick = clearCompareCoin;
+          chip.replaceChildren(label, remove);
+        }
+        label.textContent = `vs ${CMP.coin.symbol}${suffix}`;
       } else {
         chip.style.display = 'none';
+        chip.title = '';
         chip.innerHTML = '';
       }
     }
   }
 
+  function alignComparison(vis, cmp) {
+    let j = 0, prev = null, run = [];
+    const runs = [];
+    const mainGap = compareCadence(vis) * 1.75;
+    const stopRun = () => { if (run.length >= 2) runs.push(run); run = []; prev = null; };
+    vis.forEach((main, i) => {
+      const t = main?.t, close = main?.c;
+      if (!(t >= cmp[0].t && t <= cmp[cmp.length - 1].t && Number.isFinite(close) && close > 0)) { stopRun(); return; }
+      while (j + 1 < cmp.length && cmp[j + 1].t <= t) j++;
+      const left = cmp[j], right = cmp[j + 1];
+      if (left.t !== t && (!right || left.segment !== right.segment)) { stopRun(); return; }
+      // Only interpolate between neighboring points in one continuous source segment.
+      const c = left.t === t ? left.c : left.c + (right.c - left.c) * (t - left.t) / (right.t - left.t);
+      if (prev && (prev.segment !== left.segment || t - prev.t > mainGap)) stopRun();
+      run.push({ i, t, close, c, segment: left.segment });
+      prev = run[run.length - 1];
+    });
+    stopRun();
+    return runs;
+  }
+
   function renderCompareOverlay(ctx, vis, toX, toY, pH, PAD_T, PAD_B, PAD_L, PAD_R, W, isLight) {
-    if (!CMP.coin || !CMP.candles.length || !vis || vis.length < 2) return;
-    const baseMain = vis[0].c;
-    if (!baseMain || baseMain <= 0) return;
-
-    // Two-pointer timestamp alignment
-    const cmp = CMP.candles;
-    let j = 0;
-    const findClose = (t) => {
-      while (j < cmp.length - 1 && Math.abs(cmp[j + 1].t - t) <= Math.abs(cmp[j].t - t)) j++;
-      return cmp[j].c;
-    };
-
-    const baseCmp = findClose(vis[0].t);
-    if (!baseCmp || baseCmp <= 0) return;
-
-    const pts = [];
-    for (let i = 0; i < vis.length; i++) {
-      const cc = findClose(vis[i].t);
-      const pct = (cc - baseCmp) / baseCmp;
-      const projPrice = baseMain * (1 + pct);
-      const rawY = toY(projPrice);
-      const y = Math.max(PAD_T + 4, Math.min(pH - PAD_B - 4, rawY));
-      pts.push({ x: toX(i), y, pct });
-    }
-    if (pts.length < 2) return;
-
+    if (!CMP.coin || CMP.dataTf !== String(ST.tf || '30') || CMP.candles.length < 2) return;
+    if (!vis || vis.length < 2) { showCompareStatus('noOverlap'); return; }
+    const runs = alignComparison(vis, CMP.candles);
+    if (!runs.length) { showCompareStatus('noOverlap'); return; }
+    const first = runs[0][0], last = runs[runs.length - 1].at(-1);
     const lineCol = isLight ? '#ea580c' : '#ff9600';
     ctx.save();
     ctx.beginPath();
-    pts.forEach((pt, i) => { if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y); });
+    let endX, endY;
+    for (const run of runs) run.forEach((pt, i) => {
+      endX = toX(pt.i);
+      endY = Math.max(PAD_T + 4, Math.min(pH - PAD_B - 4, toY(first.close * pt.c / first.c)));
+      if (i === 0) ctx.moveTo(endX, endY); else ctx.lineTo(endX, endY);
+    });
     ctx.strokeStyle = lineCol;
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 3]);
@@ -2130,23 +2242,21 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // End node
-    const last = pts[pts.length - 1];
     ctx.fillStyle = lineCol;
     ctx.beginPath();
-    ctx.arc(last.x, last.y, 3.5, 0, Math.PI * 2);
+    ctx.arc(endX, endY, 3.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Floating Comparison Pill (top-left inside canvas below OHLC)
-    const cmpPct = last.pct * 100;
-    const mainPct = ((vis[vis.length - 1].c - baseMain) / baseMain) * 100;
-    if (CMP.lastPct === null || Math.abs(CMP.lastPct - cmpPct) > 0.05) {
-      CMP.lastPct = cmpPct;
-      updateCompareUI();
-    }
-    const label = `COMPARE · ${CMP.coin.symbol}: ${cmpPct >= 0 ? '+' : ''}${cmpPct.toFixed(1)}%  |  ${(ST.coin?.symbol || 'BTC').toUpperCase()}: ${mainPct >= 0 ? '+' : ''}${mainPct.toFixed(1)}%`;
+    // Each percentage uses the same first and last jointly available times.
+    const cmpPct = (last.c / first.c - 1) * 100;
+    const mainPct = (last.close / first.close - 1) * 100;
+    showCompareStatus('', cmpPct);
+    const pct = value => `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`;
+    const a = CMP.coin.symbol, b = (ST.coin?.symbol || 'BTC').toUpperCase();
+    const sameTicker = a === b;
+    const label = `COMPARE · ${a}${sameTicker ? ' (vs)' : ''}: ${pct(cmpPct)} | ${b}${sameTicker ? ' (main)' : ''}: ${pct(mainPct)}`;
     ctx.font = '700 10px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
-    const tw = ctx.measureText(label).width + 18;
+    const tw = Math.min(ctx.measureText(label).width + 18, Math.max(40, W - PAD_L - PAD_R - 16));
     const bx = PAD_L + 8, by = PAD_T + 26;
     ctx.fillStyle = isLight ? 'rgba(255,255,255,0.9)' : 'rgba(13,22,40,0.88)';
     ctx.strokeStyle = lineCol;
@@ -2156,7 +2266,7 @@
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = lineCol;
     ctx.textAlign = 'left';
-    ctx.fillText(label, bx + 9, by + 13);
+    ctx.fillText(label, bx + 9, by + 13, tw - 18);
     ctx.restore();
   }
 
@@ -2233,8 +2343,9 @@
 
       const cmpQ = qs.get('compare');
       if (cmpQ) {
-        const cMeta = resolveTokenMeta(cmpQ);
+        const cMeta = resolveCompareId(cmpQ);
         if (cMeta) setCompareCoin(cMeta.id, cMeta.name, cMeta.symbol);
+        else notify('Comparison unavailable', 'The exact asset from this link is not in the available list.', 'warn', 2600);
       }
 
       const tab = qs.get('tab');
@@ -2527,110 +2638,111 @@
   }
 
   /* ══════════════════ 10. TIME MACHINE WEEKLY DCA & FLEX CARD ══════════════════ */
-  async function runTimeMachineDCA(startTs, displayDate, weeklyAmt) {
-    const sym = (typeof CC_SYM !== 'undefined' && CC_SYM[ST.coin?.id]) || (ST.coin?.symbol || 'BTC').toUpperCase();
-    const curPrice = ST.coin?.price || window.LivePriceEngine?.getLivePrice?.(sym) || 0;
-    let candles = [];
-
-    // 1. Coinbase daily batches back to startTs (up to 6 batches = ~5 years)
-    try {
-      const onCb = typeof hasCoinbaseUSD === 'function' ? await hasCoinbaseUSD(sym) : true;
-      if (onCb) {
-        const nowSec = Math.floor(Date.now() / 1000);
-        const targetSec = Math.floor(startTs / 1000);
-        const span = 300 * 86400;
-        const batches = Math.min(6, Math.max(1, Math.ceil((nowSec - targetSec) / span)));
-        const reqs = [];
-        for (let b = 0; b < batches; b++) {
-          const eSec = nowSec - b * span;
-          const sSec = Math.max(targetSec - 86400, eSec - span);
-          if (eSec <= targetSec) break;
-          const u = `https://api.exchange.coinbase.com/products/${sym}-USD/candles?granularity=86400&start=${new Date(sSec * 1000).toISOString()}&end=${new Date(eSec * 1000).toISOString()}`;
-          reqs.push(fetch(u).then(r => r.ok ? r.json() : []).catch(() => []));
-        }
-        const raw = (await Promise.all(reqs)).flat().filter(r => Array.isArray(r) && r.length >= 5 && r[4] > 0);
-        const seen = new Set();
-        raw.forEach(r => {
-          if (!seen.has(r[0])) {
-            seen.add(r[0]);
-            candles.push({ t: r[0] * 1000, c: parseFloat(r[4]) });
-          }
-        });
-        candles.sort((a, b) => a.t - b.t);
+  async function runTimeMachineDCA(startTs, displayDate, weeklyAmt, lookup) {
+    if(!lookup?.current?.())return false;
+    const {coin,current,now}=lookup;
+    const sym=String(coin.symbol||'').toUpperCase();
+    const day=86400000, week=7*day;
+    let candles=[], source='';
+    const exchangeAsset=typeof knownExchangeAsset==='function' && knownExchangeAsset(coin.id,sym);
+    const dated=(rows)=>{
+      const byTime=new Map();
+      for(const item of rows||[]){
+        const t=Number(item.t),c=Number(item.c);
+        if(Number.isFinite(t)&&t>=startTs&&t<=now&&Number.isFinite(c)&&c>0)byTime.set(t,{t,c});
       }
-    } catch (e) {}
-
-    // 2. Fallback to Kraken weekly/daily
-    if (candles.length < 4) {
-      try {
-        const kPair = (typeof KRAKEN_PAIRS !== 'undefined' && KRAKEN_PAIRS[sym])
-          || (sym === 'DOGE' ? 'XDGUSD' : (sym === 'BTC' ? 'XXBTZUSD' : sym + 'USD'));
-        const res = await fetch(`https://api.kraken.com/0/public/OHLC?pair=${kPair}&interval=10080`);
-        if (res.ok) {
-          const j = await res.json();
-          const key = Object.keys(j.result || {}).find(k => k !== 'last');
-          const arr = j.result?.[key];
-          if (Array.isArray(arr) && arr.length) {
-            candles = arr.map(r => ({ t: r[0] * 1000, c: parseFloat(r[4]) })).filter(x => x.c > 0);
-          }
-        }
-      } catch (e) {}
-    }
-
-    // 3. Fallback to loaded ST.candles
-    if (candles.length < 4 && Array.isArray(ST.candles) && ST.candles.length >= 4) {
-      candles = ST.candles.map(c => ({ t: c.t, c: c.c }));
-    }
-
-    const sliced = candles.filter(c => c.t >= startTs - 86400000);
-    if (sliced.length < 2) return false; // let normal single-date lookup handle or show error
-
-    const WEEK_MS = 7 * 86400000;
-    let nextBuyT = sliced[0].t;
-    let buys = 0;
-    let totalInvested = 0;
-    let totalCoins = 0;
-
-    for (const c of sliced) {
-      if (c.t >= nextBuyT && c.c > 0) {
-        totalInvested += weeklyAmt;
-        totalCoins += weeklyAmt / c.c;
-        buys++;
-        nextBuyT = c.t + WEEK_MS;
-      }
-    }
-    if (buys === 0 || totalCoins <= 0) return false;
-
-    const endPrice = curPrice > 0 ? curPrice : sliced[sliced.length - 1].c;
-    const avgEntry = totalInvested / totalCoins;
-    const currentVal = totalCoins * endPrice;
-    const pnlUSD = currentVal - totalInvested;
-    const pnlPct = ((currentVal - totalInvested) / totalInvested) * 100;
-    const pctClass = pnlPct >= 0 ? 'pos' : 'neg';
-    const mult = currentVal / totalInvested;
-
-    window._lastTMResult = {
-      mode: 'dca',
-      symbol: ST.coin?.symbol || sym,
-      name: ST.coin?.name || sym,
-      dateStr: `Weekly DCA since ${displayDate} (${buys} buys)`,
-      entryPrice: avgEntry,
-      exitPrice: endPrice,
-      invested: totalInvested,
-      currentVal,
-      pnlPct,
-      pnlUSD
+      return [...byTime.values()].sort((a,b)=>a.t-b.t);
     };
+    // At most six daily requests. Partial results stay labeled as partial;
+    // these prices are not backfilled from an unrelated asset or day.
+    if(exchangeAsset)try{
+      const onExchange=await hasCoinbaseUSD(sym);
+      if(!current())return false;
+      if(onExchange){
+        const nowSec=Math.floor(now/1000),startSec=Math.floor(startTs/1000);
+        const span=290*86400;
+        const batches=Math.min(6,Math.max(1,Math.ceil((nowSec-startSec)/span)));
+        const requests=[];
+        for(let i=0;i<batches;i++){
+          const end=nowSec-i*span,beg=Math.max(startSec,end-span);
+          if(end<=beg)break;
+          const params=new URLSearchParams({granularity:'86400',start:new Date(beg*1000).toISOString(),end:new Date(end*1000).toISOString()});
+          requests.push(fetchMarketRequest(`https://api.exchange.coinbase.com/products/${encodeURIComponent(sym)}-USD/candles?${params}`)
+            .then(r=>r.ok?r.json():[]).catch(()=>[]));
+        }
+        const raw=(await Promise.all(requests)).flat();
+        if(!current())return false;
+        candles=dated(raw.filter(Array.isArray).filter(row=>Number(row[0])*1000+day<=now).map(row=>({t:Number(row[0])*1000,c:row[4]})));
+        if(candles.length)source='Coinbase daily';
+      }
+    }catch(_){}
 
-    const resEl = document.getElementById('tmResult');
-    if (resEl) {
-      resEl.innerHTML = `
-        <span class="tm-r-coin">${safeEsc(ST.coin?.name || sym)} <span style="color:var(--text3);font-size:.7rem;">WEEKLY DCA</span></span>
-        <span class="tm-r-date">📅 ${buys} buys ($${fmtPrice(weeklyAmt)}/wk) since ${safeEsc(displayDate)}</span>
-        <span class="tm-r-whatif">💵 $${fmtPrice(totalInvested)} invested → <strong class="${pctClass}">$${fmtPrice(currentVal)}</strong> today <span class="tm-r-change ${pctClass}">(${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}% · ${mult.toFixed(2)}×)</span></span>
-        <span class="tm-r-note">Avg Buy: $${fmtPrice(avgEntry)}</span>
+    if(!current())return false;
+    if(candles.length<2&&exchangeAsset)try{
+      const pair=KRAKEN_PAIRS[sym]||(sym==='BTC'?'XXBTZUSD':sym+'USD');
+      const r=await fetchMarketRequest(`https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=10080`);
+      if(r.ok){
+        const j=await r.json();
+        if(!current())return false;
+        const key=Object.keys(j.result||{}).find(k=>k!=='last');
+        const rows=j.result?.[key];
+        if(Array.isArray(rows)){
+          const weekly=dated(rows.slice(0,-1).map(row=>({t:Number(row[0])*1000,c:row[4]})));
+          if(weekly.length>=2){candles=weekly;source='Kraken weekly closes';}
+        }
+      }
+    }catch(_){}
+    if(!current())return false;
+    if(candles.length<2){
+      candles=dated(lookup.candles);
+      source='Loaded chart';
+    }
+    if(candles.length<2)return false;
+
+    // Use the first available bar IN each scheduled week. Never purchase
+    // before the requested start or borrow data from a later week.
+    let i=0,buys=0,totalCoins=0,firstBuy=null,lastBuy=null;
+    const weeks=Math.ceil((candles.at(-1).t+1-startTs)/week);
+    for(let n=0;n<weeks;n++){
+      const from=startTs+n*week,to=from+week;
+      while(i<candles.length&&candles[i].t<from)i++;
+      const item=candles[i];
+      if(!item||item.t>=to)continue;
+      totalCoins+=weeklyAmt/item.c;
+      buys++;
+      firstBuy??=item.t;
+      lastBuy=item.t;
+    }
+    if(buys<2||!(totalCoins>0))return false;
+
+    const fresh=lookup.currentQuote;
+    const lastMark=candles.at(-1);
+    const endPrice=fresh?.price>0?fresh.price:lastMark.c;
+    const valuation=fresh?.price>0?'at the latest quote':'as of '+tmDateLabel(lastMark.t);
+    const invested=weeklyAmt*buys;
+    const avgEntry=invested/totalCoins,currentVal=totalCoins*endPrice,pnlUSD=currentVal-invested;
+    const pnlPct=pnlUSD/invested*100,pctClass=pnlPct>=0?'pos':'neg';
+    const throughNow=Math.floor((now-startTs)/week)+1;
+    const missing=Math.max(0,throughNow-buys);
+    const coverage='Price coverage: '+tmDateLabel(firstBuy)+'–'+tmDateLabel(lastBuy)+' (UTC)'
+      +(missing?' · '+missing+' week'+(missing===1?'':'s')+' without a usable price':'');
+    if(!current())return false;
+
+    window._lastTMResult={
+      mode:'dca',symbol:coin.symbol||sym,name:coin.name||sym,
+      dateStr:`Weekly practice from ${displayDate} (${buys} buys; ${valuation})`,
+      entryPrice:avgEntry,exitPrice:endPrice,invested,currentVal,pnlPct,pnlUSD
+    };
+    const res=document.getElementById('tmResult');
+    if(res){
+      res.innerHTML=`
+        <span class="tm-r-coin">${safeEsc(coin.name||sym)} <span style="color:var(--text3);font-size:.7rem;">WEEKLY PRACTICE</span></span>
+        <span class="tm-r-date">${buys} buys ($${fmtPrice(weeklyAmt)}/week)</span>
+        <span class="tm-r-whatif">💵 $${fmtPrice(invested)} simulated → <strong class="${pctClass}">$${fmtPrice(currentVal)}</strong> ${safeEsc(valuation)} <span class="tm-r-change ${pctClass}">(${pnlPct>=0?'+':''}${pnlPct.toFixed(2)}%)</span></span>
+        <span class="tm-r-note">Avg. entry: $${fmtPrice(avgEntry)} · ${safeEsc(source)}</span>
+        <span class="tm-r-note">${safeEsc(coverage)}</span>
         <button type="button" class="tm-share-btn" onclick="shareTimeMachineCard()">📸 Flex Card</button>`;
-      resEl.classList.add('show');
+      res.classList.add('show');
     }
     return true;
   }
@@ -2826,11 +2938,19 @@
     const file = input?.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const parsed = JSON.parse(String(reader.result || '{}'));
         if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
 
+        // An exported empty object means no practice wallet was saved.
+        const paper = parsed.paperTrading;
+        if (paper && typeof paper === 'object' && Object.keys(paper).length) {
+          if (typeof restorePaperBackup !== 'function' || !await restorePaperBackup(paper)) {
+            notify('Import Failed', 'The practice wallet was not saved. Your old practice trades were not replaced.', 'warn', 3700);
+            return;
+          }
+        }
         // Restore main app state
         const base = { ...parsed };
         delete base.paperTrading;
@@ -2839,9 +2959,6 @@
         delete base.exportedAt;
         if (base.wl || base.watchlists || base.coin || base.alerts || base.drawingsByCoin) {
           localStorage.setItem('tt_v1', JSON.stringify(base));
-        }
-        if (parsed.paperTrading && typeof parsed.paperTrading === 'object') {
-          localStorage.setItem('tt_paper_wallet', JSON.stringify(parsed.paperTrading));
         }
         if (Array.isArray(parsed.holdings)) {
           localStorage.setItem(HOLDINGS_KEY, JSON.stringify(parsed.holdings));

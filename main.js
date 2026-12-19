@@ -1353,7 +1353,7 @@ function renderPatternGuide(filterCat = 'all', searchTerm = '', highlightId = ''
       <div class="pat-card ${isHigh ? 'highlighted' : ''}" id="patCard_${p.id}">
         <div class="pat-card-top">
           <span class="pat-card-badge ${p.tag}">${p.tag}</span>
-          <span class="pat-card-winrate">⚡ ${p.winRate}</span>
+          <span class="pat-card-winrate">Illustrative</span>
         </div>
         <div class="pat-card-name">${p.name}</div>
         <div class="pat-card-svg-wrap">
@@ -2196,6 +2196,7 @@ const LivePriceEngine = {
     if(!Number.isFinite(price) || price <= 0) return;
     const s = sym.toUpperCase();
     const activeMatches = displayTickMatches(ST.coin, s, feedQuote);
+    if(isReal && feedQuote) recordVerifiedAlertQuote(s,price,feedQuote);
     // A slower polling response should not replace a recent streamed price.
     if(activeMatches && feedQuote?.kind!=='stream' && this.recentStream(ST.coin.id))return;
     const acrossSymbol = !feedQuote?.id ? true : knownExchangeAsset(feedQuote.id,s);
@@ -2438,14 +2439,14 @@ const LivePriceEngine = {
     if(!sym) return;
     this._activePolling = true;
     try {
-      if(await hasCoinbaseUSD(sym)){
-        const cbRes = await fetch(`https://api.coinbase.com/v2/prices/${sym}-USD/spot?t=${Date.now()}`).catch(()=>null);
+      if(knownExchangeAsset(coinId,sym) && await hasCoinbaseUSD(sym)){
+        const cbRes = await fetchMarketRequest(`https://api.coinbase.com/v2/prices/${sym}-USD/spot?t=${Date.now()}`).catch(()=>null);
         if(cbRes && cbRes.ok){
           const cbJson = await cbRes.json().catch(()=>null);
           if(cbJson && cbJson.data && cbJson.data.amount){
             const p = parseFloat(cbJson.data.amount);
             if(p > 0){
-              this.handleTick(sym, p, null, null, true, 2, {kind:'snapshot'});
+              this.handleTick(sym, p, null, null, true, 2, {id:coinId,kind:'snapshot'});
               return;
             }
           }
@@ -2469,7 +2470,7 @@ const LivePriceEngine = {
 
       ST.wl.forEach(c => {
         const sym = (CC_SYM[c.id] || c.symbol || '').toUpperCase();
-        if(KRAKEN_PAIRS[sym]){
+        if(knownExchangeAsset(c.id,sym) && KRAKEN_PAIRS[sym]){
           krakenCoins.push({ coin: c, sym, pair: KRAKEN_PAIRS[sym] });
         } else {
           otherCoins.push(c);
@@ -2480,7 +2481,7 @@ const LivePriceEngine = {
       if(krakenCoins.length > 0){
         try {
           const query = krakenCoins.map(k => k.pair).join(',');
-          const res = await fetch(`https://api.kraken.com/0/public/Ticker?pair=${query}`);
+          const res = await fetchMarketRequest(`https://api.kraken.com/0/public/Ticker?pair=${query}`);
           if(res.ok){
             const json = await res.json();
             const result = json.result || {};
@@ -2795,6 +2796,7 @@ async function loadChart(id, days) {
   const reqId = ++_chartReqId;
   updateChartLoad('loading');
   ST.chartSource='';
+  ST.chartAssetId=null;
   setChartSourceBadge('');
   ST.candles=[];
   window._hoverCursor=null;
@@ -3044,6 +3046,7 @@ async function loadChart(id, days) {
     }
 
     ST.candles = candles;
+    ST.chartAssetId = id;
     ST.chartSource = chartSource;
     setChartSourceBadge(ST.chartSource, false);
     setDot('ok');
@@ -3654,8 +3657,7 @@ let _coinReqId = 0;
 async function selectCoin(id, name, sym, img, knownPrice, knownMcap){
   const coinReq = ++_coinReqId;
   clearSearch();
-  const tmRes = document.getElementById('tmResult');
-  if(tmRes){ tmRes.classList.remove('show'); tmRes.innerHTML=''; }
+  cancelTimeMachineLookup();
 
   const ccSym = CC_SYM[id] || (sym||id).toUpperCase().split('-')[0];
   const wlItem = (ST.wl || []).find(c => c.id === id);
@@ -5750,9 +5752,7 @@ function renderPatterns(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
         nameEl.textContent = `${active.emoji} ${active.type.toUpperCase()}`;
       }
       if(confEl){
-        confEl.textContent = isMobileBanner
-          ? `${active.winRate || '75%'} Win`
-          : `${isBull ? 'Bullish' : 'Bearish'} · ${active.winRate || '75%'} Win`;
+        confEl.textContent = isMobileBanner ? 'Pattern' : (isBull ? 'Bullish pattern' : 'Bearish pattern');
       }
 
       const pGainPct = curPrice > 0 && active.target ? ((active.target - curPrice) / curPrice) * 100 : 0;
@@ -6277,6 +6277,12 @@ let lastPaperTargetPoll = 0;
 let paperWalletVersion = 0;
 let paperTicket = null;
 let paperTicketPending = false;
+let paperReviewSubmitting = false;
+let paperLoadedRaw;
+let paperLedgerListening = false;
+let paperLastAutoSaveWarning = 0;
+const PAPER_WALLET_KEY = 'tt_paper_wallet';
+const PAPER_HISTORY_LIMIT = 250;
 const PAPER_REVIEW_MOVE = 0.005;
 
 function paperQuoteIsFresh(quote) {
@@ -6302,7 +6308,7 @@ function rememberPaperQuote(symbol, price, quote) {
   return executable;
 }
 
-async function fetchPaperQuote(coin, evaluateTargets = true) {
+async function fetchPaperQuote(coin) {
   if (!coin?.id || navigator.onLine === false || Date.now() < paperQuoteCooldownUntil) return null;
   if (paperQuoteRequests.has(coin.id)) return paperQuoteRequests.get(coin.id);
   const request = (async () => {
@@ -6315,7 +6321,7 @@ async function fetchPaperQuote(coin, evaluateTargets = true) {
       const quote = rememberPaperQuote((coin.symbol || '').toUpperCase(), entry?.usd, {
         kind:'snapshot', source:'CoinGecko snapshot', id:coin.id, at:Number(entry?.last_updated_at)*1000
       });
-      if (quote && evaluateTargets) checkSimTpSl(quote);
+      if (quote) checkSimTpSl(quote);
     } catch {}
     finally { paperQuoteRequests.delete(coin.id); }
     return getFreshPaperQuote(coin.id);
@@ -6342,9 +6348,10 @@ function renderPaperQuote() {
 function initPaperTrading(){
   ++paperWalletVersion;
   initPaperReview();
+  initPracticeNotes();
   if (!paperQuoteUiTimer) paperQuoteUiTimer = setInterval(() => {
     if (document.hidden) return;
-    if (SIM.active) renderPaperQuote();
+    if (SIM.active) updateSimUI();
     const now = Date.now();
     if (navigator.onLine === false || now - lastPaperTargetPoll < 30000) return;
     lastPaperTargetPoll = now;
@@ -6357,22 +6364,7 @@ function initPaperTrading(){
     for (const coin of targets.values()) fetchPaperQuote(coin);
   }, 3000);
   try{
-    const saved = localStorage.getItem('tt_paper_wallet');
-    if(saved){
-      const d = JSON.parse(saved);
-      if(typeof d.balance === 'number' && isFinite(d.balance) && d.balance >= 0) SIM.balance = d.balance;
-      if(Array.isArray(d.positions)){
-        SIM.positions = d.positions;
-        SIM.position = d.positions[0] || null;
-      } else if(d.position){
-        SIM.positions = [d.position];
-        SIM.position = d.position;
-      } else {
-        SIM.positions = [];
-        SIM.position = null;
-      }
-      if(Array.isArray(d.history)) SIM.history = d.history;
-    }
+    refreshPaperWallet();
     const isMobPT = window.innerWidth <= 768;
     const act = isMobPT
       ? localStorage.getItem('tt_paper_active_mobile')
@@ -6413,21 +6405,115 @@ function initPaperTrading(){
     });
   }
 
+  if (!paperLedgerListening) {
+    paperLedgerListening = true;
+    window.addEventListener('storage', (event) => {
+      if (event.key !== PAPER_WALLET_KEY && event.key !== null) return;
+      try {
+        if (refreshPaperWallet()) renderPaperLedger();
+      } catch {}
+    });
+  }
   updateSimUI();
 }
 
-function savePaperTrading(){
-  try{
-    if(!Array.isArray(SIM.positions)) SIM.positions = SIM.position ? [SIM.position] : [];
-    SIM.position = SIM.positions[0] || null;
-    localStorage.setItem('tt_paper_wallet', JSON.stringify({
-      balance: SIM.balance,
-      positions: SIM.positions,
-      position: SIM.position,
-      history: (SIM.history || []).slice(-50)
-    }));
-    localStorage.setItem(window.innerWidth <= 768 ? 'tt_paper_active_mobile' : 'tt_paper_active', SIM.active ? '1' : '0');
-  }catch(e){}
+function readPaperWallet(raw) {
+  if (raw === null) return {balance:10000, positions:[], history:[]};
+  const saved = JSON.parse(raw);
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)
+      || !Number.isFinite(saved.balance) || saved.balance < 0) {
+    throw new Error('The saved practice wallet needs a valid backup. No changes were made.');
+  }
+  const validTrade = p => p && typeof p.id === 'string' && p.id.length && typeof p.symbol === 'string'
+    && ['long','short'].includes(p.side) && Number.isFinite(p.entryPrice) && p.entryPrice > 0
+    && Number.isFinite(p.amountUSD) && p.amountUSD > 0;
+  const positions = Array.isArray(saved.positions) ? saved.positions : saved.position ? [saved.position] : [];
+  const history = Array.isArray(saved.history) ? saved.history : [];
+  const ids = new Set();
+  if ([...positions, ...history].some(p => {
+    if (!validTrade(p) || ids.has(p.id)) return true;
+    ids.add(p.id);
+    return false;
+  }) || history.some(p => !Number.isFinite(p.pnlUSD) || !Number.isFinite(p.pnlPct)
+                         || !Number.isFinite(p.exitPrice) || p.exitPrice <= 0)) {
+    throw new Error('The saved practice trades could not be read. Your previous data was not replaced.');
+  }
+  return {balance:saved.balance, positions, history};
+}
+
+function publishPaperWallet(wallet, raw) {
+  SIM.balance = wallet.balance;
+  SIM.positions = wallet.positions;
+  SIM.position = wallet.positions[0] || null;
+  SIM.history = wallet.history;
+  _lastPnLTrade = SIM.history[SIM.history.length - 1] || null;
+  window._lastPnLTrade = _lastPnLTrade;
+  paperLoadedRaw = raw;
+  ++paperWalletVersion;
+
+}
+
+function refreshPaperWallet(raw = localStorage.getItem(PAPER_WALLET_KEY)) {
+  if (raw === paperLoadedRaw) return false;
+  publishPaperWallet(readPaperWallet(raw), raw);
+  return true;
+}
+
+function renderPaperLedger() {
+  for (const pos of SIM.positions) window.LivePriceEngine?.subscribe?.(pos.symbol);
+  const share = document.getElementById('ptLastShareBtn');
+  if (share) {
+    const count = Math.min(3, SIM.history.length);
+    share.style.display = count ? 'inline-flex' : 'none';
+    share.textContent = count > 1 ? `📸 Past Cards (${count})` : '📸 Last Card';
+  }
+  updateSimUI();
+  if (typeof window.renderPortfolioWorkspace === 'function') window.renderPortfolioWorkspace();
+  if (document.getElementById('ptHistoryModal')?.classList.contains('hide') === false) openTradeHistoryModal();
+  renderChart();
+}
+
+async function transactPaperWallet(mutate, {replaceUnreadable=false, remove=false, quiet=false} = {}) {
+  if (typeof navigator.locks?.request !== 'function') {
+    if (!quiet) showToast('Practice change not saved', 'This browser cannot safely coordinate practice changes across tabs.', 'warn', 4000);
+    return {ok:false,storageError:true};
+  }
+  try {
+    return await navigator.locks.request(PAPER_WALLET_KEY, {mode:'exclusive'}, () => {
+      const raw = localStorage.getItem(PAPER_WALLET_KEY);
+      if (!replaceUnreadable && refreshPaperWallet(raw)) {
+        try { renderPaperLedger(); } catch (error) { console.warn('Practice wallet display:', error); }
+      }
+      const wallet = replaceUnreadable ? {balance:10000, positions:[], history:[]} : readPaperWallet(raw);
+      const result = mutate(wallet);
+      if (!result) return {ok:false};
+      const next = result.wallet || wallet;
+      next.history = next.history.slice(-PAPER_HISTORY_LIMIT);
+      const serialized = remove ? null : JSON.stringify({...next, position:next.positions[0] || null});
+      if (remove) localStorage.removeItem(PAPER_WALLET_KEY);
+      else localStorage.setItem(PAPER_WALLET_KEY, serialized);
+      publishPaperWallet(next, serialized);
+      try { renderPaperLedger(); } catch (error) { console.warn('Practice wallet display:', error); }
+      return {ok:true, ...result};
+    });
+  } catch (error) {
+    if (!quiet) showToast('Practice change not saved',
+      error?.name === 'QuotaExceededError' ? 'Browser storage is full. Free space, then try again.'
+        : error?.message?.startsWith('The saved practice') ? error.message
+          : 'This browser could not save the practice wallet. No trade or note was changed.', 'warn', 4500);
+    return {ok:false,storageError:true};
+  }
+}
+
+function syncPaperBeforeReview() {
+  try {
+    if (refreshPaperWallet()) renderPaperLedger();
+    return true;
+  } catch (error) {
+    showToast('Practice wallet unavailable', error?.message?.startsWith('The saved practice') ? error.message
+      : 'Browser storage is unavailable. No practice trade was submitted.', 'warn', 4500);
+    return false;
+  }
 }
 
 function togglePaperTrading(){
@@ -6466,7 +6552,7 @@ function setPTAmount(val){
 }
 
 async function openSimPosition(side, customOpts = null){
-  if (paperTicket || paperTicketPending || !['long', 'short'].includes(side)) return;
+  if (paperTicket || paperTicketPending || paperReviewSubmitting || !['long', 'short'].includes(side) || !syncPaperBeforeReview()) return;
   if(!Array.isArray(SIM.positions)){
     SIM.positions = SIM.position ? [SIM.position] : [];
   }
@@ -6523,41 +6609,32 @@ function paperTargetsFor(order, price) {
   return {tpPrice, slPrice};
 }
 
-function fillReviewedPaperOpen(ticket) {
+async function fillReviewedPaperOpen(ticket) {
   const {coin, side, amount, patternSource} = ticket.order;
   const price = ticket.quote.price;
   const {tpPrice, slPrice} = ticket.targets;
+  const qty = amount / price;
+  const sym = (coin.symbol || '').toUpperCase();
+  const newPos = {
+    id: 'pos_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+    coinId: coin.id, symbol: sym, name: coin.name || sym, side, amountUSD:amount,
+    entryPrice:price, tpPrice, slPrice, patternSource, qty, timestamp:Date.now()
+  };
+  const result = await transactPaperWallet(wallet => {
+    const issue = paperTicketIssue(ticket);
+    if (issue) {
+      showToast('Practice trade not submitted', issue.message, 'warn', 4000);
+      return null;
+    }
+    wallet.balance -= amount;
+    wallet.positions.unshift(newPos);
+    return {};
+  });
+  if (!result.ok) return false;
   const tpIn = document.getElementById('ptTpIn');
   const slIn = document.getElementById('ptSlIn');
   if(tpIn) tpIn.value = '';
   if(slIn) slIn.value = '';
-  const qty = amount / price;
-  SIM.balance -= amount;
-  const sym = (coin.symbol || '').toUpperCase();
-  const newPos = {
-    id: 'pos_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
-    coinId: coin.id,
-    symbol: sym,
-    name: coin.name || sym,
-    side,
-    amountUSD: amount,
-    entryPrice: price,
-    tpPrice,
-    slPrice,
-    patternSource,
-    qty,
-    timestamp: Date.now()
-  };
-
-  SIM.positions.unshift(newPos);
-  SIM.position = SIM.positions[0];
-
-  window.LivePriceEngine?.subscribe(sym);
-
-  savePaperTrading();
-  updateSimUI();
-  if(typeof window.renderPortfolioWorkspace === 'function') window.renderPortfolioWorkspace();
-  renderChart();
   const tpslNote = (tpPrice || slPrice)
     ? ` · ${tpPrice ? 'TP $' + fP(tpPrice) : ''}${tpPrice && slPrice ? ' / ' : ''}${slPrice ? 'SL $' + fP(slPrice) : ''}`
     : '';
@@ -6567,40 +6644,49 @@ function fillReviewedPaperOpen(ticket) {
     'success',
     3800
   );
+  return true;
 }
 
-function checkSimTpSl(quote){
-  if(!quote || getFreshPaperQuote(quote.coinId) !== quote || !Array.isArray(SIM.positions)) return;
-  const livePrice = quote.price;
-  const triggered = [];
-  SIM.positions.forEach(p => {
-    if(p.coinId !== quote.coinId || quote.at < p.timestamp) return;
-    const s = p.symbol;
-    if(p.tpPrice && p.tpPrice > 0){
-      const hitTP = (p.side === 'long' && livePrice >= p.tpPrice) || (p.side === 'short' && livePrice <= p.tpPrice);
-      if(hitTP) { triggered.push({ id: p.id, reason: 'TP', target: p.tpPrice, sym: s }); return; }
+async function checkSimTpSl(quote){
+  if (!paperQuoteIsFresh(quote)) return;
+  const target = (pos) => {
+    if (pos.coinId !== quote.coinId || quote.at < pos.timestamp) return null;
+    const tp = pos.tpPrice > 0 && (pos.side === 'long' ? quote.price >= pos.tpPrice : quote.price <= pos.tpPrice);
+    if (tp) return {tp:true,target:pos.tpPrice};
+    const sl = pos.slPrice > 0 && (pos.side === 'long' ? quote.price <= pos.slPrice : quote.price >= pos.slPrice);
+    return sl ? {tp:false,target:pos.slPrice} : null;
+  };
+  if (!SIM.positions.some(target)) return; // Only queue a lock after a target is actually crossed.
+  const settled = await transactPaperWallet(wallet => {
+    if (!paperQuoteIsFresh(quote)) return null;
+    const triggered = [];
+    for (const pos of [...wallet.positions]) {
+      const hit = target(pos);
+      if (!hit) continue;
+      triggered.push({...hit, record:settlePaperTrade(wallet, pos, quote.price)});
     }
-    if(p.slPrice && p.slPrice > 0){
-      const hitSL = (p.side === 'long' && livePrice <= p.slPrice) || (p.side === 'short' && livePrice >= p.slPrice);
-      if(hitSL) { triggered.push({ id: p.id, reason: 'SL', target: p.slPrice, sym: s }); }
+    return triggered.length ? {triggered} : null;
+  }, {quiet:true});
+  if (!settled.ok) {
+    if (settled.storageError && Date.now() - paperLastAutoSaveWarning > 30000) {
+      paperLastAutoSaveWarning = Date.now();
+      showToast('Automatic practice close not saved', 'Browser storage was unavailable. The position is still open.', 'warn', 4500);
     }
-  });
-  triggered.forEach(t => {
-    if(!finalizePaperClose(t.id, true, quote)) return;
+    return;
+  }
+  for (const {record,tp,target} of settled.triggered) {
     showToast(
-      t.reason === 'TP' ? `🎯 TAKE PROFIT HIT (${t.sym})` : `🛑 STOP LOSS TRIGGERED (${t.sym})`,
-      `Auto-closed at $${fP(livePrice)} (target $${fP(t.target)}). Balance: $${fP(SIM.balance)}`,
-      t.reason === 'TP' ? 'success' : 'warn',
-      4500
+      tp ? `🎯 TAKE PROFIT HIT (${record.symbol})` : `🛑 STOP LOSS TRIGGERED (${record.symbol})`,
+      `Auto-closed at $${fP(quote.price)} (target $${fP(target)}). Balance: $${fP(SIM.balance)}`,
+      tp ? 'success' : 'warn', 4500
     );
-    if(typeof playAlertDing === 'function') playAlertDing();
-    if(typeof window.renderPortfolioWorkspace === 'function') window.renderPortfolioWorkspace();
-  });
+    if (typeof playAlertDing === 'function') playAlertDing();
+  }
 }
 window.checkSimTpSl = checkSimTpSl;
 
 async function closeSimPosition(posId){
-  if (paperTicket || paperTicketPending) return;
+  if (paperTicket || paperTicketPending || paperReviewSubmitting || !syncPaperBeforeReview()) return;
   const pos = (SIM.positions || []).find(p => p.id === posId);
   if (!pos) return;
   await showPaperReview({
@@ -6629,7 +6715,8 @@ function paperPositionStamp(pos) {
 }
 
 function paperOrderIssue(order) {
-  if (order.walletVersion !== paperWalletVersion || paperWalletSnapshot() !== order.walletSnapshot) {
+  if (order.walletVersion !== paperWalletVersion || paperLoadedRaw !== order.walletSnapshot
+      || paperWalletSnapshot() !== order.walletSnapshot) {
     return 'The virtual wallet changed. Cancel this review and start again.';
   }
   if (order.action === 'open') {
@@ -6750,18 +6837,23 @@ async function refreshPaperReview() {
   if (paperTicket !== held) document.getElementById('paperReviewCancel')?.focus();
 }
 
-function confirmPaperReview() {
+async function confirmPaperReview() {
   const ticket = paperTicket;
-  if (!ticket || ticket.loading) return;
+  if (!ticket || ticket.loading || paperReviewSubmitting) return;
   ticket.note = '';
   if (paperTicketIssue(ticket)) {
     renderPaperTicket();
     return;
   }
   // Consume the draft before any UI or wallet effects. A second click cannot replay it.
+  paperReviewSubmitting = true;
   clearPaperReview();
-  if (ticket.order.action === 'open') fillReviewedPaperOpen(ticket);
-  else finalizePaperClose(ticket.order.position.id, false, ticket.quote, ticket);
+  try {
+    if (ticket.order.action === 'open') await fillReviewedPaperOpen(ticket);
+    else await finalizePaperClose(ticket.order.position.id, ticket.quote, ticket);
+  } finally {
+    paperReviewSubmitting = false;
+  }
 }
 
 function initPaperReview() {
@@ -6790,69 +6882,124 @@ function paperCloseAmounts(pos, exitPrice) {
   return {pnlPct, pnlUSD, returnTotal: Math.max(0, pos.amountUSD + pnlUSD)};
 }
 
-function finalizePaperClose(posId, silent, quote, reviewed = null){
-  const idx = SIM.positions.findIndex(pos => pos.id === posId);
-  const pos = SIM.positions[idx];
-  if (!pos || quote.coinId !== pos.coinId) return false;
-  if (reviewed) {
-    if (reviewed.order.position !== pos || reviewed.quote !== quote || paperTicketIssue(reviewed)) return false;
-  } else if (getFreshPaperQuote(pos.coinId) !== quote) return false;
-  const exitPrice = quote.price;
-  const {pnlPct, pnlUSD, returnTotal} = paperCloseAmounts(pos, exitPrice);
+function paperMark(pos) {
+  const quote = getFreshPaperQuote(pos.coinId);
+  const price = quote?.price || pos.entryPrice;
+  return {price, quote, ...paperCloseAmounts(pos, price)};
+}
 
-  SIM.balance += returnTotal;
-  const tradeRecord = {
-    ...pos,
-    exitPrice,
-    exitTime: Date.now(),
-    pnlPct,
-    pnlUSD
-  };
-  if(!Array.isArray(SIM.history)) SIM.history = [];
-  SIM.history.push(tradeRecord);
-  _lastPnLTrade = tradeRecord;
-  window._lastPnLTrade = tradeRecord;
+function settlePaperTrade(wallet, pos, exitPrice) {
+  const {pnlPct,pnlUSD,returnTotal} = paperCloseAmounts(pos, exitPrice);
+  const record = {...pos, exitPrice, exitTime:Date.now(), pnlPct, pnlUSD};
+  wallet.balance += returnTotal;
+  wallet.history.push(record);
+  wallet.positions = wallet.positions.filter(p => p.id !== pos.id);
+  return record;
+}
 
-  // Remove closed position from active positions
-  SIM.positions.splice(idx, 1);
-  SIM.position = SIM.positions[0] || null;
-
-  savePaperTrading();
-  updateSimUI();
-  if(typeof window.renderPortfolioWorkspace === 'function') window.renderPortfolioWorkspace();
-  if(document.getElementById('ptHistoryModal')?.classList.contains('hide') === false) openTradeHistoryModal();
-  renderChart();
-
-  const shareBtn = document.getElementById('ptLastShareBtn');
-  if(shareBtn){
-    shareBtn.style.display = 'inline-flex';
-    const count = Math.min(3, (SIM.history || []).length);
-    shareBtn.textContent = count > 1 ? `📸 Past Cards (${count})` : '📸 Last Card';
-  }
-
-  if(!silent){
-    showToast(
-      pnlUSD >= 0 ? '🎉 PROFIT CLOSED! Flex Card Ready' : '🛑 TRADE CLOSED',
-      `${pos.symbol} PnL: ${pnlUSD >= 0 ? '+' : '-'}$${fP(Math.abs(pnlUSD))} (${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%) · Balance: $${fP(SIM.balance)}`,
-      pnlUSD >= 0 ? 'success' : 'warn',
-      3500
-    );
-    if(pnlUSD >= 0){
-      setTimeout(() => { openPnLModal(tradeRecord); }, 750);
+async function finalizePaperClose(posId, quote, reviewed) {
+  const result = await transactPaperWallet(wallet => {
+    const pos = wallet.positions.find(p => p.id === posId);
+    const issue = paperTicketIssue(reviewed);
+    if (issue || !pos || pos.coinId !== quote.coinId || reviewed.quote !== quote) {
+      showToast('Practice trade not submitted', issue?.message || 'This practice position is no longer open.', 'warn', 4000);
+      return null;
     }
-  }
+    return {record:settlePaperTrade(wallet, pos, quote.price)};
+  });
+  if (!result.ok) return false;
+  const tradeRecord = result.record;
+  const {pnlPct,pnlUSD} = tradeRecord;
+  showToast(pnlUSD >= 0 ? '🎉 PROFIT CLOSED! Flex Card Ready' : '🛑 TRADE CLOSED',
+    `${tradeRecord.symbol} PnL: ${pnlUSD >= 0 ? '+' : '-'}$${fP(Math.abs(pnlUSD))} (${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%) · Balance: $${fP(SIM.balance)}`,
+    pnlUSD >= 0 ? 'success' : 'warn', 3500);
+  if (pnlUSD >= 0) setTimeout(() => {
+    if (SIM.history.some(t => t.id === tradeRecord.id)) openPnLModal(tradeRecord);
+  }, 750);
   return true;
 }
 
-function resetSimWallet(){
-  ++paperWalletVersion;
-  SIM.balance = 10000.0;
-  SIM.positions = [];
-  SIM.position = null;
-  savePaperTrading();
-  updateSimUI();
-  renderChart();
-  showToast('↺ Wallet Reset', 'Simulated balance restored to $10,000.00.', 'info', 2500);
+async function resetSimWallet() {
+  if (!confirm('Start a new practice account? This removes all open positions, closed trades, and journal notes, then restores $10,000 in virtual cash.')) return;
+  const result = await transactPaperWallet(() => ({wallet:{balance:10000,positions:[],history:[]}}), {replaceUnreadable:true});
+  if (result.ok) showToast('↺ Practice wallet reset', 'New ledger started with $10,000 in virtual cash.', 'info', 2500);
+}
+
+let paperNote = null;
+
+function openPracticeNote(id) {
+  if (!syncPaperBeforeReview() || paperNote?.saving) return;
+  const trade = [...SIM.positions, ...SIM.history].find(p => p.id === id);
+  const dialog = document.getElementById('practiceNoteDialog');
+  if (!trade || !dialog || dialog.open) return;
+  const previous = typeof trade.practiceNote === 'string' ? trade.practiceNote.slice(0,1000) : '';
+  const input = document.getElementById('practiceNoteText');
+  paperNote = {id, previous, saving:false};
+  document.getElementById('practiceNoteTrade').textContent = trade.symbol + ' · ' + (trade.side === 'short' ? 'Short' : 'Long');
+  document.getElementById('practiceNoteStatus').textContent = '';
+  input.value = previous;
+  dialog.showModal();
+  input.focus();
+}
+
+async function savePracticeNote() {
+  const note = paperNote;
+  if (!note || note.saving) return;
+  const status = document.getElementById('practiceNoteStatus');
+  const input = document.getElementById('practiceNoteText');
+  const save = document.getElementById('practiceNoteSave');
+  const close = document.getElementById('practiceNoteClose');
+  note.saving = true;
+  save.disabled = close.disabled = true;
+  input.readOnly = true;
+  const value = input.value.trim().slice(0,1000);
+  let rejected = '';
+  const result = await transactPaperWallet(wallet => {
+    const trade = [...wallet.positions, ...wallet.history].find(p => p.id === note.id);
+    if (!trade) {
+      rejected = 'This trade is no longer in your practice wallet.';
+      return null;
+    }
+    if ((trade.practiceNote || '') !== note.previous) {
+      rejected = 'This note changed in another tab. Copy these edits, then reopen the latest note.';
+      return null;
+    }
+    if (value) trade.practiceNote = value;
+    else delete trade.practiceNote;
+    return {};
+  }, {quiet:true});
+  note.saving = false;
+  save.disabled = close.disabled = false;
+  input.readOnly = false;
+  if (!result.ok) {
+    status.textContent = rejected || 'Note not saved. Browser storage is unavailable. You can still copy your note.';
+    return;
+  }
+  note.previous = value;
+  status.textContent = value ? 'Saved on this browser.' : 'Note removed from this browser.';
+}
+
+function initPracticeNotes() {
+  const dialog = document.getElementById('practiceNoteDialog');
+  if (!dialog || dialog.dataset.bound) return;
+  dialog.dataset.bound = '1';
+  document.getElementById('practiceNoteSave').addEventListener('click', savePracticeNote);
+  document.getElementById('practiceNoteClose').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('keydown', event => {
+    if (event.key === 'Tab' || event.key === 'Escape') event.stopPropagation();
+  });
+  dialog.addEventListener('cancel', event => { if (paperNote?.saving) event.preventDefault(); });
+  dialog.addEventListener('close', () => {
+    const id = paperNote?.id;
+    paperNote = null;
+    const row = [...document.querySelectorAll('[data-practice-note-id]')].find(el => el.dataset.practiceNoteId === id);
+    row?.focus();
+  });
+}
+
+async function restorePaperBackup(backup) {
+  const wallet = readPaperWallet(JSON.stringify(backup));
+  return (await transactPaperWallet(() => ({wallet}), {replaceUnreadable:true})).ok;
 }
 
 function getDailyStreak() {
@@ -6924,15 +7071,7 @@ function openTradeHistoryModal(){
   const wins = history.filter(t => (t.pnlUSD || 0) >= 0).length;
   const winRate = history.length ? Math.round((wins / history.length) * 100) : 0;
   const realized = history.reduce((a, b) => a + (b.pnlUSD || 0), 0);
-  let openEquity = 0;
-  openPos.forEach(p => {
-    let mp = (window.LivePriceEngine && typeof window.LivePriceEngine.getLivePrice === 'function')
-      ? window.LivePriceEngine.getLivePrice(p.symbol) : null;
-    if(!mp && ST.coin && ST.coin.symbol?.toUpperCase() === p.symbol?.toUpperCase()) mp = ST.coin.price;
-    if(!mp || mp <= 0) mp = p.entryPrice;
-    const pct = p.side === 'long' ? ((mp - p.entryPrice) / p.entryPrice) : ((p.entryPrice - mp) / p.entryPrice);
-    openEquity += Math.max(0, p.amountUSD + (pct * p.amountUSD));
-  });
+  const openEquity = openPos.reduce((sum, p) => sum + paperMark(p).returnTotal, 0);
   const totalEquity = (SIM.balance || 0) + openEquity;
   const totalReturnPct = ((totalEquity - 10000) / 10000) * 100;
 
@@ -6950,12 +7089,7 @@ function openTradeHistoryModal(){
     if(openPos.length){
       html += `<div class="pt-hist-sub">ACTIVE POSITIONS (${openPos.length})</div>`;
       html += openPos.map(p => {
-        let mp = (window.LivePriceEngine && typeof window.LivePriceEngine.getLivePrice === 'function')
-          ? window.LivePriceEngine.getLivePrice(p.symbol) : null;
-        if(!mp && ST.coin && ST.coin.symbol?.toUpperCase() === p.symbol?.toUpperCase()) mp = ST.coin.price;
-        if(!mp || mp <= 0) mp = p.entryPrice;
-        const pct = p.side === 'long' ? ((mp - p.entryPrice) / p.entryPrice) * 100 : ((p.entryPrice - mp) / p.entryPrice) * 100;
-        const usd = (pct / 100) * p.amountUSD;
+        const {pnlPct:pct,pnlUSD:usd} = paperMark(p);
         return `<div class="pt-hist-row">
           <div class="pt-hr-left"><span class="pt-hr-side ${p.side==='short'?'short':'long'}">${escHtml((p.side||'long').toUpperCase())}</span><strong>${escHtml(p.symbol)}</strong> <span class="pt-hr-meta">$${fP(p.amountUSD)} @ $${fP(p.entryPrice)}</span></div>
           <div class="pt-hr-right"><span class="${usd>=0?'pos':'neg'}">${usd>=0?'+':'-'}$${fP(Math.abs(usd))} (${pct>=0?'+':''}${pct.toFixed(2)}%)</span><button class="pt-hr-close" onclick="closeSimPosition('${escJs(p.id)}')">Review close</button></div>
@@ -7015,21 +7149,7 @@ function updateSimUI(){
 
     // 2. Insert new cards or update existing cards in-place without destroying DOM nodes
     positions.forEach((pos, index) => {
-      const isCurrentCoin = (ST.coin && ((ST.coin.id === pos.coinId) || ((ST.coin.symbol || '').toUpperCase() === (pos.symbol || '').toUpperCase())));
-      let curPrice = null;
-      if(isCurrentCoin && window.LivePriceEngine && window.LivePriceEngine.lastPrice){
-        curPrice = window.LivePriceEngine.lastPrice;
-      } else if(window.LivePriceEngine && typeof window.LivePriceEngine.getLivePrice === 'function'){
-        curPrice = window.LivePriceEngine.getLivePrice(pos.symbol);
-      }
-      if(!curPrice || curPrice <= 0){
-        curPrice = (isCurrentCoin && ST.coin && ST.coin.price > 0) ? ST.coin.price : (pos.entryPrice || 84000);
-      }
-
-      const pnlPct = pos.side === 'long'
-        ? ((curPrice - pos.entryPrice) / pos.entryPrice) * 100
-        : ((pos.entryPrice - curPrice) / pos.entryPrice) * 100;
-      const pnlUSD = (pnlPct / 100) * pos.amountUSD;
+      const {price:curPrice, quote, pnlPct, pnlUSD} = paperMark(pos);
       const isProfit = pnlUSD >= 0;
 
       let card = wrap.querySelector(`.pt-pos-card[data-id="${pos.id}"]`);
@@ -7046,7 +7166,7 @@ function updateSimUI(){
           <div style="display:flex;flex-direction:column;gap:1px;">
             <div style="display:flex;align-items:center;gap:6px;">
               <span class="pt-pos-info" style="font-size:.65rem;color:var(--text3);">${escHtml(pos.symbol)} @ $${fP(pos.entryPrice)}</span>
-              <span class="pt-pos-now" style="font-size:.65rem;color:#7DB0FF;font-weight:700;">NOW: $${fP(curPrice)}</span>
+              <span class="pt-pos-now" style="font-size:.65rem;color:#7DB0FF;font-weight:700;">${quote ? 'NOW' : 'ENTRY (no fresh price)'}: $${fP(curPrice)}</span>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
               <span class="pt-pnl ${isProfit ? 'pos' : 'neg'}">${fPnL(pnlUSD, pnlPct)}</span>
@@ -7060,7 +7180,7 @@ function updateSimUI(){
         wrap.insertBefore(card, refNode);
       } else {
         const nowEl = card.querySelector('.pt-pos-now');
-        if(nowEl) nowEl.textContent = `NOW: $${fP(curPrice)}`;
+        if(nowEl) nowEl.textContent = `${quote ? 'NOW' : 'ENTRY (no fresh price)'}: $${fP(curPrice)}`;
         const pnlEl = card.querySelector('.pt-pnl');
         if(pnlEl){
           pnlEl.className = `pt-pnl ${isProfit ? 'pos' : 'neg'}`;
@@ -7089,24 +7209,10 @@ function updateSimUI(){
     sideEl.textContent = pos.side.toUpperCase();
   }
 
-  const isCurrentCoin = (ST.coin && ((ST.coin.id === pos.coinId) || ((ST.coin.symbol || '').toUpperCase() === (pos.symbol || '').toUpperCase())));
-  let curPrice = null;
-  if(isCurrentCoin && window.LivePriceEngine && window.LivePriceEngine.lastPrice){
-    curPrice = window.LivePriceEngine.lastPrice;
-  } else if(window.LivePriceEngine && typeof window.LivePriceEngine.getLivePrice === 'function'){
-    curPrice = window.LivePriceEngine.getLivePrice(pos.symbol);
-  }
-  if(!curPrice || curPrice <= 0){
-    curPrice = (isCurrentCoin && ST.coin && ST.coin.price > 0) ? ST.coin.price : (pos.entryPrice || 84000);
-  }
-
-  const pnlPct = pos.side === 'long'
-    ? ((curPrice - pos.entryPrice) / pos.entryPrice) * 100
-    : ((pos.entryPrice - curPrice) / pos.entryPrice) * 100;
-  const pnlUSD = (pnlPct / 100) * pos.amountUSD;
+  const {price:curPrice, quote, pnlPct, pnlUSD} = paperMark(pos);
 
   if(infoEl) infoEl.textContent = `${pos.symbol} @ $${fP(pos.entryPrice)}`;
-  if(nowEl) nowEl.textContent = `NOW: $${fP(curPrice)}`;
+  if(nowEl) nowEl.textContent = `${quote ? 'NOW' : 'ENTRY (no fresh price)'}: $${fP(curPrice)}`;
   if(pnlEl){
     pnlEl.className = 'pt-pnl ' + (pnlUSD >= 0 ? 'pos' : 'neg');
     pnlEl.textContent = fPnL(pnlUSD, pnlPct);
@@ -7117,19 +7223,7 @@ function openPnLModalById(posId){
   const positions = (SIM.positions && Array.isArray(SIM.positions)) ? SIM.positions : (SIM.position ? [SIM.position] : []);
   const pos = positions.find(p => p.id === posId);
   if(pos){
-    let curPrice = null;
-    const isCurrentCoin = (ST.coin && ((ST.coin.id === pos.coinId) || ((ST.coin.symbol || '').toUpperCase() === (pos.symbol || '').toUpperCase())));
-    if(isCurrentCoin && window.LivePriceEngine && window.LivePriceEngine.lastPrice){
-      curPrice = window.LivePriceEngine.lastPrice;
-    } else if(window.LivePriceEngine && typeof window.LivePriceEngine.getLivePrice === 'function'){
-      curPrice = window.LivePriceEngine.getLivePrice(pos.symbol);
-    }
-    if(!curPrice || curPrice <= 0) curPrice = pos.entryPrice;
-
-    const pnlPct = pos.side === 'long'
-      ? ((curPrice - pos.entryPrice) / pos.entryPrice) * 100
-      : ((pos.entryPrice - curPrice) / pos.entryPrice) * 100;
-    const pnlUSD = (pnlPct / 100) * pos.amountUSD;
+    const {price:curPrice, pnlPct, pnlUSD} = paperMark(pos);
     openPnLModal({
       ...pos,
       exitPrice: curPrice,
@@ -7153,7 +7247,7 @@ function renderSimOverlay(ctx, vis, toX, toY, pH, PAD_L, PAD_R, W){
 
   const curCoinId = ST.coin ? ST.coin.id : null;
   const curSym = (ST.coin && ST.coin.symbol ? ST.coin.symbol : '').toUpperCase();
-  const matching = positions.filter(p => (p.coinId && p.coinId === curCoinId) || (p.symbol && p.symbol.toUpperCase() === curSym));
+  const matching = positions.filter(p => p.coinId ? p.coinId === curCoinId : (p.symbol || '').toUpperCase() === curSym);
   if(!matching.length) return;
 
   const lastC = vis[vis.length - 1];
@@ -7251,11 +7345,7 @@ function openPnLModal(trade){
     _pnlCardList = pastClosed;
   } else if(SIM.positions && SIM.positions.length > 0){
     _pnlCardList = SIM.positions.slice(0, 3).map(pos => {
-      const curP = (window.LivePriceEngine ? window.LivePriceEngine.getLivePrice(pos.symbol) : null) || pos.entryPrice;
-      const pnlPct = pos.side === 'long'
-        ? ((curP - pos.entryPrice) / pos.entryPrice) * 100
-        : ((pos.entryPrice - curP) / pos.entryPrice) * 100;
-      const pnlUSD = (pnlPct / 100) * pos.amountUSD;
+      const {price:curP, pnlPct, pnlUSD} = paperMark(pos);
       return {
         ...pos,
         exitPrice: curP,
@@ -7824,9 +7914,10 @@ function loadState(){
   }
 }
 
-function clearSavedState(){
+async function clearSavedState(){
+  const paper = await transactPaperWallet(() => ({}), {replaceUnreadable:true, remove:true});
+  if (!paper.ok) return;
   localStorage.removeItem(LS_KEY);
-  localStorage.removeItem('tt_paper_wallet');
   localStorage.removeItem('tt_paper_active');
   localStorage.removeItem('tt_paper_active_mobile');
   localStorage.removeItem('tt_checklist_v1');
@@ -7838,13 +7929,6 @@ function clearSavedState(){
   DRW.drawings = [];
   DRW.pending = null;
   ALERTS = [];
-  if(window.SIM){
-    ++paperWalletVersion;
-    window.SIM.balance = 10000.0;
-    window.SIM.positions = [];
-    window.SIM.position = null;
-    window.SIM.history = [];
-  }
   const shareBtn = document.getElementById('ptLastShareBtn');
   if(shareBtn) shareBtn.style.display = 'none';
   updateDrawCount();
@@ -7853,11 +7937,70 @@ function clearSavedState(){
   if(typeof window.renderPortfolioWorkspace === 'function') window.renderPortfolioWorkspace();
   renderChart();
   showToast('🗑 Settings Cleared','Your saved watchlist, holdings, alerts, paper trades, and drawings have been cleared.','info');
+  return true;
 }
 
 /* ══════════════════ PRICE ALERTS ══════════════════════════ */
 let ALERTS = []; // [{id, coinId, symbol, dir:'above'|'below', price, active:true, triggered:false}]
 let ALERT_CHECK_INTERVAL = null;
+const verifiedAlertQuotes = new Map();
+let alertQuotesPending = false;
+let alertQuotesCheckedAt = -Infinity;
+let alertQuoteCooldownUntil = 0;
+let alertQuotePage = 0;
+
+function recordVerifiedAlertQuote(symbol, price, quote) {
+  const at = Number(quote?.at);
+  const kind = quote?.kind;
+  if (!quote || !['stream','snapshot'].includes(kind) || !Number.isFinite(at)
+      || !Number.isFinite(price) || price<=0 || navigator.onLine===false) return false;
+  const age = Date.now()-at;
+  if (age < -5000 || age > (kind==='stream' ? 30000 : 90000)) return false;
+  let id = quote.id;
+  if (!id && kind==='stream') {
+    const ids = Object.keys(CC_SYM).filter(key => CC_SYM[key] === String(symbol).toUpperCase());
+    if(ids.length===1)id=ids[0];
+  }
+  if(!id) return false;
+  const old=verifiedAlertQuotes.get(id);
+  if (old && (old.at > at || (old.at===at && old.kind==='stream'))) return false;
+  verifiedAlertQuotes.set(id,{price,at,kind});
+  return true;
+}
+
+function getVerifiedAlertQuote(coinId) {
+  if(navigator.onLine===false)return null;
+  const q=verifiedAlertQuotes.get(coinId);
+  if(!q)return null;
+  const age=Date.now()-q.at;
+  return age>=-5000 && age<=(q.kind==='stream'?30000:90000) ? q : null;
+}
+
+async function pollAlertQuotes() {
+  if(alertQuotesPending || document.hidden || navigator.onLine===false ||
+      Date.now()<alertQuoteCooldownUntil || Date.now()-alertQuotesCheckedAt<30000)return;
+  const ids=[...new Set(ALERTS.filter(a=>a.active&&!a.triggered&&!getVerifiedAlertQuote(a.coinId)).map(a=>a.coinId))]
+    .filter(id=>typeof id==='string' && /^[a-z0-9._-]{1,128}$/i.test(id));
+  if(!ids.length)return;
+  const pageCount=Math.ceil(ids.length/80);
+  const offset=(alertQuotePage++%pageCount)*80;
+  const batch=ids.slice(offset,offset+80);
+  alertQuotesPending=true;
+  alertQuotesCheckedAt=Date.now();
+  try {
+    const query = new URLSearchParams({ids:batch.join(','),vs_currencies:'usd',include_last_updated_at:'true'});
+    const response=await fetch(CG+'/simple/price?'+query, {cache:'no-store',signal:AbortSignal.timeout(6000)});
+    if(response.status===429)alertQuoteCooldownUntil=Date.now()+60000;
+    if(!response.ok)return;
+    const data=await response.json();
+    for(const id of batch){
+      const entry=data?.[id];
+      if(entry)recordVerifiedAlertQuote('',entry.usd,{id,kind:'snapshot',at:Number(entry.last_updated_at)*1000});
+    }
+    checkAlerts(false);
+  }catch(_){}
+  finally{alertQuotesPending=false;}
+}
 
 function toggleAlertPanel(){
   const body = document.getElementById('alertBody');
@@ -7903,7 +8046,7 @@ function addAlert(){
   };
 
   // Check if price is already past target
-  const cur = ST.coin.price;
+  const cur = getVerifiedAlertQuote(alert.coinId)?.price;
   if(cur > 0){
     if(alert.dir === 'above' && cur >= targetPrice){
       showToast('⚠ Already Above','Current price ($'+fP(cur)+') is already above your target.','warn'); return;
@@ -7921,7 +8064,8 @@ function addAlert(){
   if('Notification' in window && Notification.permission === 'default'){
     Notification.requestPermission();
   }
-  showToast('🔔 Alert Set','Will notify when '+alert.symbol+' goes '+alert.dir+' $'+fP(targetPrice),'success');
+  showToast('🔔 Alert set','Checks fresh quotes for '+alert.symbol+' while Token-Tokens is open.','success');
+  checkAlerts();
 }
 
 function deleteAlert(id){
@@ -7945,36 +8089,34 @@ function renderAlerts(){
       <span class="alert-item-sym">${escHtml(a.symbol)}</span>
       <span class="alert-item-price">$${fP(a.price)}</span>
       <span style="flex:1;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.63rem;color:var(--text3);">${escHtml(a.name||'')}</span>
-      <span class="alert-item-status ${a.triggered?'hit':'active'}">${a.triggered?'✓ TRIGGERED':'ACTIVE'}</span>
+      <span class="alert-item-status ${a.triggered?'hit':'active'}">${a.triggered?'✓ TRIGGERED':getVerifiedAlertQuote(a.coinId)?'ACTIVE':'WAITING FOR PRICE'}</span>
       <button class="alert-del" onclick="deleteAlert(${Number(a.id)||0})" title="Remove alert">✕</button>
     </div>
   `).join('');
 }
 
-function checkAlerts(){
+function checkAlerts(shouldPoll = true){
   if(!ALERTS.length) return;
-  let changed = false;
-  ALERTS.forEach(a=>{
-    if(!a.active || a.triggered) return;
-    // Find current price from active coin, LivePriceEngine, or watchlist
-    let cur = 0;
-    if(a.coinId === ST.coin.id) cur = ST.coin.price;
-    if(!cur && window.LivePriceEngine && typeof window.LivePriceEngine.getLivePrice === 'function'){
-      cur = window.LivePriceEngine.getLivePrice(a.symbol) || 0;
+  let changed=false;
+  for(const alert of ALERTS){
+    if(!alert.active||alert.triggered)continue;
+    const cur=getVerifiedAlertQuote(alert.coinId)?.price;
+    if(!cur)continue;
+    if ((alert.dir==='above' && cur>=alert.price) || (alert.dir==='below' && cur<=alert.price)){
+      alert.triggered=true;
+      changed=true;
+      triggerAlert(alert,cur);
     }
-    if(!cur){
-      const wlEntry = ST.wl.find(c=>c.id===a.coinId || (c.symbol && a.symbol && c.symbol.toUpperCase()===a.symbol.toUpperCase()));
-      if(wlEntry) cur = wlEntry.price;
-    }
-    if(!cur) return;
-    const hit = (a.dir==='above' && cur >= a.price) || (a.dir==='below' && cur <= a.price);
-    if(hit){
-      a.triggered = true;
-      changed = true;
-      triggerAlert(a, cur);
-    }
-  });
-  if(changed){ renderAlerts(); saveState(); }
+  }
+  if(changed)saveState();
+  // Refresh only if labels changed; keep keyboard focus in Alert actions.
+  const statuses=document.querySelectorAll('#alertList .alert-item-status');
+  if(changed || ALERTS.some((alert,i)=>statuses[i]?.textContent!==
+       (alert.triggered?'✓ TRIGGERED':getVerifiedAlertQuote(alert.coinId)?'ACTIVE':'WAITING FOR PRICE'))){
+    const current=document.activeElement;
+    if(!current?.closest('#alertList') || changed)renderAlerts();
+  }
+  if(shouldPoll)pollAlertQuotes();
 }
 
 // playAlertDing defined below (single canonical version)
@@ -8027,11 +8169,11 @@ function triggerAlert(alert, currentPrice){
 
   // Browser notification
   if('Notification' in window && Notification.permission === 'granted'){
-    new Notification('🔔 Token-Tokens Alert', {
+    try { new Notification('🔔 Token-Tokens Alert', {
       body: msg,
       icon: './icon-192.png',
       tag:  'tt-alert-'+alert.id,
-    });
+    }); } catch (_) {}
   }
   // In-app toast
   showToast(
@@ -8152,9 +8294,9 @@ function smClearAlerts(){
   openSettings();
   showToast('🔔 Cleared','All alerts removed.','info');
 }
-function smClearEverything(){
+async function smClearEverything(){
   if(!confirm('Reset ALL data? This cannot be undone.')) return;
-  clearSavedState();
+  if (!await clearSavedState()) return;
   closeSettings();
   showToast('⚠️ Reset','All data cleared. Refresh to start fresh.','warn',6000);
 }
@@ -8565,7 +8707,7 @@ document.getElementById('priceCanvas').addEventListener('mouseleave',()=>{
 });
 
 /* ══════════════════ CONTROLS ══════════════════ */
-async function setTF(btn,tf){
+async function setTF(btn,tf,{skipLoad=false}={}){
   if(typeof btn === 'string' && tf === undefined){
     tf = btn;
     btn = Array.from(document.querySelectorAll('.tf')).find(b => b.textContent.trim().toLowerCase() === tf.toLowerCase() || (b.getAttribute('onclick') && b.getAttribute('onclick').includes("'" + tf + "'")));
@@ -8573,6 +8715,7 @@ async function setTF(btn,tf){
   document.querySelectorAll('.tf').forEach(b=>b.classList.remove('on'));
   if(btn && btn.classList) btn.classList.add('on');
   ST.tf=tf;
+  if(skipLoad) return;
   if(typeof window.syncUrlParams === 'function') window.syncUrlParams();
   await loadChart(ST.coin.id,tf);
   if(typeof window.onCoinChangedCompare === 'function') window.onCoinChangedCompare();
@@ -8616,159 +8759,133 @@ function initTimeMachine(){
   // Default to 2 years ago
   const ago=new Date(today);ago.setFullYear(ago.getFullYear()-2);
   inp.value=ago.toISOString().slice(0,10);
+  for(const id of ['tmDate','tmMode','tmAmt'])document.getElementById(id)?.addEventListener('input',cancelTimeMachineLookup);
+}
+
+let tmLookupSequence=0;
+function cancelTimeMachineLookup(){
+  tmLookupSequence++;
+  const res=document.getElementById('tmResult');
+  if(res){ res.classList.remove('show'); res.replaceChildren(); }
+  document.getElementById('tmLoading')?.classList.remove('show');
+  window._lastTMResult=null;
+}
+
+function tmDateLabel(time) {
+  return new Date(time).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'});
+}
+
+function tmCurrentQuote(id) {
+  return getFreshPaperQuote(id) || getVerifiedAlertQuote(id) || null;
 }
 
 async function runTimeMachine() {
-  const inp     = document.getElementById('tmDate');
-  const dateStr = inp.value; // "YYYY-MM-DD"
-  if (!dateStr) { showTMError('Please pick a date first.'); return; }
-
-  const [yyyy, mm0, dd] = dateStr.split('-').map(Number);
-  if (!yyyy || !mm0 || !dd || mm0 < 1 || mm0 > 12 || dd < 1 || dd > 31) {
-    showTMError('Please enter a valid date.');
-    return;
+  cancelTimeMachineLookup();
+  const request=tmLookupSequence;
+  const date=document.getElementById('tmDate')?.value || '';
+  const mode=document.getElementById('tmMode')?.value || 'lump';
+  const coin={...ST.coin};
+  const current=()=>request===tmLookupSequence && ST.coin.id===coin.id &&
+    document.getElementById('tmDate')?.value===date && (document.getElementById('tmMode')?.value||'lump')===mode;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){showTMError('Please pick a valid date.');return;}
+  const start=Date.parse(date+'T00:00:00Z');
+  const day=86400000;
+  const now=Date.now();
+  if(!Number.isFinite(start)||new Date(start).toISOString().slice(0,10)!==date){
+    showTMError('Please enter a valid date.');return;
   }
-  const mm = mm0 - 1;
-  const targetDayStart = Date.UTC(yyyy, mm, dd, 0, 0, 0);
-  const targetTs = Date.UTC(yyyy, mm, dd, 12, 0, 0);
-
-  if (targetDayStart > Date.now()) { showTMError('Cannot look up a future date!'); return; }
-  if (yyyy < 2010)                 { showTMError('Price data is not available before 2010.'); return; }
-
-  const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  const displayDate = `${MON[mm]} ${dd}, ${yyyy}`;
-
-  const loadEl = document.getElementById('tmLoading');
-  const resEl  = document.getElementById('tmResult');
-  loadEl.classList.add('show');
-  resEl.classList.remove('show');
-  resEl.innerHTML = '';
-
-  const tmMode = document.getElementById('tmMode')?.value || 'lump';
-  const tmAmtRaw = parseFloat(document.getElementById('tmAmt')?.value || '1000');
-  const investAmt = (isFinite(tmAmtRaw) && tmAmtRaw > 0) ? tmAmtRaw : 1000;
-
-  // ── Weekly DCA Simulation Mode ────────────────────────────────────────────
-  if (tmMode === 'dca' && typeof window.runTimeMachineDCA === 'function') {
-    const handled = await window.runTimeMachineDCA(targetTs, displayDate, investAmt);
-    if (handled) { loadEl.classList.remove('show'); return; }
-  }
-
-  // ── Strategy 1: Check already-loaded candles if within range ───────────────
-  if (ST.candles && ST.candles.length) {
-    const match = ST.candles.find(c => Math.abs(c.t - targetTs) < 86400000);
-    if (match && match.c > 0) {
-      loadEl.classList.remove('show');
-      showTMSuccess(match.c, displayDate, null, match.v, 'Loaded Chart');
+  if(start>now){showTMError('Cannot look up a future date.');return;}
+  if(start<Date.UTC(2010,0,1)){showTMError('Price data is not available before 2010.');return;}
+  const displayDate=tmDateLabel(start);
+  const amount=Number(document.getElementById('tmAmt')?.value);
+  if(!Number.isFinite(amount)||amount<=0){showTMError('Enter a positive practice amount.');return;}
+  const load=document.getElementById('tmLoading');
+  load?.classList.add('show');
+  const candleSnapshot=ST.chartAssetId===coin.id ? ST.candles.slice() : [];
+  const capturedChartSource=ST.chartSource,capturedChartRange=ST.tf;
+  const context={coin,current,candles:candleSnapshot,currentQuote:tmCurrentQuote(coin.id),now};
+  try{
+    if(mode==='dca'){
+      const handled = typeof window.runTimeMachineDCA==='function'&&
+        await window.runTimeMachineDCA(start,displayDate,amount,context);
+      if(current()&&!handled)showTMError('Not enough dated price history to calculate weekly practice buys for this period.');
       return;
     }
-  }
 
-  // ── Strategy 2: Coinbase historical daily candle ────────────────────────────
-  try {
-    const sym = CC_SYM[ST.coin.id] || (ST.coin.symbol || 'BTC').toUpperCase();
-    if (await hasCoinbaseUSD(sym)) {
-      const startDate = new Date(Date.UTC(yyyy, mm, dd, 0, 0, 0));
-      const endDate = new Date(Date.UTC(yyyy, mm, dd + 1, 0, 0, 0));
-      const cbUrl = `https://api.exchange.coinbase.com/products/${sym}-USD/candles?start=${startDate.toISOString()}&end=${endDate.toISOString()}&granularity=86400`;
-      const res = await fetch(cbUrl);
-      if (res.ok) {
-        const raw = await res.json();
-        if (Array.isArray(raw) && raw.length > 0) {
-          const targetSec = Date.UTC(yyyy, mm, dd, 0, 0, 0) / 1000;
-          const c = raw.find(row => Math.abs(row[0] - targetSec) < 43200) || raw[raw.length - 1] || raw[0];
-          const closePrice = parseFloat(c[4]);
-          const baseVol = parseFloat(c[5]) || 0;
-          const vol = (baseVol > 0 && closePrice > 0) ? (baseVol * closePrice) : null;
-          if (closePrice > 0) {
-            loadEl.classList.remove('show');
-            showTMSuccess(closePrice, displayDate, null, vol, 'Coinbase');
-            return;
+    const end=start+day;
+    const symbol=String(coin.symbol||'').toUpperCase();
+    const show=(price,source,details={})=>{
+      if(current())showTMSuccess(price,displayDate,coin,amount,context.currentQuote,source,details);
+    };
+    if(knownExchangeAsset(coin.id,symbol)){
+      try {
+        const onExchange=await hasCoinbaseUSD(symbol);
+        if(!current())return;
+        if(onExchange && end<=now){
+          const q=new URLSearchParams({start:new Date(start).toISOString(),end:new Date(end).toISOString(),granularity:'86400'});
+          const response=await fetchMarketRequest(`https://api.exchange.coinbase.com/products/${encodeURIComponent(symbol)}-USD/candles?${q}`);
+          if(response.ok){
+            const rows=await response.json();
+            if(!current())return;
+            const row=Array.isArray(rows) && rows.find(r=>Number(r[0])*1000===start && Number.isFinite(Number(r[4])) && Number(r[4])>0);
+            if(row){show(Number(row[4]),'Coinbase daily close · UTC');return;}
           }
         }
-      }
+      }catch(_){}
     }
-  } catch (e) {
-    console.warn('Coinbase TM lookup notice:', e);
-  }
+    if(!current())return;
 
-  // ── Strategy 2: CoinGecko history endpoint ─────────────────────────────────
-  try {
-    const cgDateStr = `${dd.toString().padStart(2, '0')}-${mm0.toString().padStart(2, '0')}-${yyyy}`;
-    const url = `${CG}/coins/${ST.coin.id}/history?date=${cgDateStr}`;
-    const res = await fetch(url, {headers:{'Accept':'application/json'}});
-    if (res.ok) {
-      const json = await res.json();
-      if (json && json.market_data && json.market_data.current_price && json.market_data.current_price.usd) {
-        const p = json.market_data.current_price.usd;
-        const m = json.market_data.market_cap ? json.market_data.market_cap.usd : null;
-        const v = json.market_data.total_volume ? json.market_data.total_volume.usd : null;
-        loadEl.classList.remove('show');
-        showTMSuccess(p, displayDate, m, v, 'CoinGecko');
-        return;
+    // Exact-ID provider snapshot. Do not feed replacement ticker history into a long-tail token.
+    try{
+      const [yyyy,mm,dd]=date.split('-');
+      const histUrl=`${CG}/coins/${encodeURIComponent(coin.id)}/history?date=${dd}-${mm}-${yyyy}`;
+      const r=await fetchMarketRequest(histUrl);
+      if(r.ok){
+        const data=await r.json();
+        if(!current())return;
+        const price=Number(data?.market_data?.current_price?.usd);
+        if(Number.isFinite(price)&&price>0){show(price,'CoinGecko dated snapshot',{mcap:data?.market_data?.market_cap?.usd});return;}
       }
-    }
-  } catch(e) { console.warn('CG TM history failed:', e); }
+    }catch(_){}
+    if(!current())return;
 
-  // ── Strategy 2: Search already-loaded candles ────────────────────────────
-  loadEl.classList.remove('show');
-  if (ST.candles.length) {
-    const best     = ST.candles.reduce((b, c) =>
-      Math.abs(c.t - targetTs) < Math.abs(b.t - targetTs) ? c : b
-    );
-    const diffDays = Math.abs(best.t - targetTs) / 86400000;
-    if (diffDays <= 30) {
-      const bd  = new Date(best.t);
-      const bds = `${MON[bd.getUTCMonth()]} ${bd.getUTCDate()}, ${bd.getUTCFullYear()}`;
-      showTMSuccess(best.c, bds, null, best.v, `chart data (±${Math.round(diffDays)}d)`);
-      scrollChartToDate(best.t);
+    // Display a dated bar only if it actually belongs to that UTC day.
+    // Weekly bars aggregate across dates and are not day-price substitutes.
+    const isWeekly=capturedChartRange==='max'||capturedChartRange==='1825';
+    const onDay=isWeekly?null:candleSnapshot
+      .filter(c=>c.t>=start&&c.t<end&&c.t<=now&&Number.isFinite(c.c)&&c.c>0)
+      .sort((a,b)=>b.t-a.t)[0];
+    if(onDay){
+      const source=capturedChartSource&&capturedChartSource!=='Unavailable'?capturedChartSource:'Chart data';
+      show(onDay.c,`${source} chart bar · ${new Date(onDay.t).toISOString().slice(11,16)} UTC`);
       return;
     }
+    showTMError(`No exact-date price found for ${displayDate} (UTC). Try another date.`);
+  }finally{
+    if(current())load?.classList.remove('show');
   }
-
-  showTMError(
-    `No price data found for ${displayDate}. ` +
-    `This token may not have existed yet, or try loading the MAX chart first.`
-  );
 }
 
-function showTMSuccess(price,dateStr,mcap,vol,source){
+function showTMSuccess(price,dateStr,coin,investAmt,currentQuote,source,{mcap}={}){
   const resEl=document.getElementById('tmResult');
-  const currentPrice=ST.coin.price;
-  const tmAmtRaw = parseFloat(document.getElementById('tmAmt')?.value || '1000');
-  const investAmt = (isFinite(tmAmtRaw) && tmAmtRaw > 0) ? tmAmtRaw : 1000;
-  const pctChange=currentPrice&&price?((currentPrice-price)/price*100):null;
-  const pctStr=pctChange!=null?(pctChange>=0?'+':'')+pctChange.toFixed(2)+'%':null;
-  const pctClass=pctChange!=null?(pctChange>=0?'pos':'neg'):'';
-  const emoji=pctChange!=null?(pctChange>=0?'▲':'▼'):'';
-  const whatIfVal = currentPrice && price > 0 ? (investAmt * (currentPrice / price)) : null;
-  const multVal = currentPrice && price > 0 ? (currentPrice / price) : null;
-  window._lastTMResult = {
-    mode: 'lump',
-    symbol: ST.coin.symbol,
-    name: ST.coin.name,
-    dateStr,
-    entryPrice: price,
-    exitPrice: currentPrice || price,
-    invested: investAmt,
-    currentVal: whatIfVal || investAmt,
-    pnlPct: pctChange || 0,
-    pnlUSD: (whatIfVal != null ? whatIfVal - investAmt : 0),
-    source
+  const nowPrice=currentQuote?.price>0?currentQuote.price:null;
+  const whatIf=nowPrice!=null?investAmt*nowPrice/price:null;
+  const change=whatIf!=null?(whatIf/investAmt-1)*100:null;
+  const pctClass=change==null?'':change>=0?'pos':'neg';
+  const pctText=change==null?'':(change>=0?'+':'')+change.toFixed(2)+'%';
+  window._lastTMResult=whatIf==null?null:{
+    mode:'lump',symbol:coin.symbol,name:coin.name,dateStr,entryPrice:price,
+    exitPrice:nowPrice,invested:investAmt,currentVal:whatIf,pnlPct:change,pnlUSD:whatIf-investAmt,source
   };
-  const whatIfHtml = whatIfVal != null
-    ? `<span class="tm-r-whatif">💵 $${fP(investAmt)} then → <strong class="${pctClass}">$${fP(whatIfVal)}</strong> today <span style="opacity:.8;">(${multVal >= 10 ? multVal.toFixed(1) : multVal.toFixed(2)}×)</span></span>`
-    : '';
   resEl.innerHTML=`
-    <span class="tm-r-coin">${escHtml(ST.coin.name)} <span style="color:var(--text3);font-size:.7rem;">${escHtml(ST.coin.symbol)}</span></span>
-    <span class="tm-r-date">📅 ${escHtml(dateStr)}</span>
+    <span class="tm-r-coin">${escHtml(coin.name)} <span style="color:var(--text3);font-size:.7rem;">${escHtml(coin.symbol)}</span></span>
+    <span class="tm-r-date">📅 ${escHtml(dateStr)} (UTC)</span>
     <span class="tm-r-price">$${fP(price)}</span>
-    ${pctStr?`<span class="tm-r-vs">vs today <span class="tm-r-change ${pctClass}">${pctStr} ${emoji}</span></span>`:''}
-    ${whatIfHtml}
+    ${whatIf!=null?`<span class="tm-r-whatif">💵 $${fP(investAmt)} then → <strong class="${pctClass}">$${fP(whatIf)}</strong> at the latest quote <span class="tm-r-change ${pctClass}">(${pctText})</span></span>`:
+    '<span class="tm-r-note">Waiting for a fresh quote to estimate the change since then.</span>'}
     ${mcap?`<span class="tm-r-note">MCap $${fL(mcap)}</span>`:''}
-    ${vol?`<span class="tm-r-note">Vol $${fL(vol)}</span>`:''}
-    <span class="tm-r-note" style="color:var(--text3);font-size:.63rem;">via ${escHtml(source)}</span>
-    <button type="button" class="tm-share-btn" onclick="shareTimeMachineCard()">📸 Flex Card</button>`;
+    <span class="tm-r-note">via ${escHtml(source)}</span>
+    ${whatIf!=null?'<button type="button" class="tm-share-btn" onclick="shareTimeMachineCard()">📸 Flex Card</button>':''}`;
   resEl.classList.add('show');
 }
 
@@ -8932,6 +9049,85 @@ function refreshBeginnerChartStatus(status){
     :'History from '+ST.chartSource+' · last bar '+new Date(last.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   if(el.textContent!==msg)el.textContent=msg;
 }
+// Read a snapshot of actual, visible market bars; do not modify canvas interactions.
+(() => {
+  const byId = id => document.getElementById(id);
+  const guideOpen = byId('beginnerGuideOpen');
+  const candleOpen = byId('explainCandleOpen');
+  const guide = byId('beginnerChartGuide');
+  const dialog = byId('explainCandleDialog');
+  if(!guideOpen || !candleOpen || !guide || !dialog) return;
+  const prev = byId('explainCandlePrev');
+  const next = byId('explainCandleNext');
+  const time = new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'});
+  const number = new Intl.NumberFormat(undefined,{maximumSignificantDigits:8});
+  const usd = value => '$' + number.format(value);
+  let bars = [], cursor = 0, source = '', pair = '';
+
+  function paint(){
+    const bar = bars[cursor];
+    const meta = byId('explainCandleMeta');
+    const summary = byId('explainCandleSummary');
+    prev.setAttribute('aria-disabled', String(!bar || cursor === 0));
+    next.setAttribute('aria-disabled', String(!bar || cursor === bars.length - 1));
+    byId('explainCandleValues').hidden = !bar;
+    if(!bar){
+      meta.textContent = pair;
+      summary.textContent = 'No market candle to explain yet. Close this panel and wait for history, or use Retry chart if it is unavailable.';
+      return;
+    }
+    meta.textContent = pair + ' · ' + time.format(bar.t) + ' UTC · ' + source
+      + ' · Bar ' + (cursor + 1) + ' of ' + bars.length;
+    const change = bar.c - bar.o;
+    const pct = number.format(Math.abs(change / bar.o) * 100) + '%';
+    const move = change > 0 ? 'up ' + pct : change < 0 ? 'down ' + pct : 'unchanged';
+    summary.textContent = 'The price opened at ' + usd(bar.o) + ' and closed at ' + usd(bar.c)
+      + ' (' + move + '). The observed price ranged from ' + usd(bar.l) + ' to ' + usd(bar.h) + '.'
+      + (source === 'CoinGecko' ? ' CoinGecko chart bars may summarize sampled prices rather than exchange trades.' : '');
+    for(const k of ['o','c','l','h']) byId('explainCandlePrice'+k.toUpperCase()).textContent = usd(bar[k]);
+    byId('explainCandleVol').textContent = source === 'CoinGecko' ? 'Not supplied per bar'
+      : bar.v > 0 ? number.format(bar.v) + (source === 'CryptoCompare' ? ' (provider units)' : ' ' + pair.split('/')[0])
+      : 'No positive volume reported';
+  }
+
+  function step(dir){
+    const target = cursor + dir;
+    if(target >= 0 && target < bars.length){
+      cursor = target;
+      paint();
+    }
+  }
+
+  for(const modal of [guide, dialog]){
+    modal.querySelector('[data-chart-learning-close]').addEventListener('click', () => modal.close());
+    modal.addEventListener('keydown', e => {
+      // Native dialog still handles Tab, Escape and button activation.
+      e.stopPropagation();
+      if(modal === dialog && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){
+        e.preventDefault();
+        step(e.key === 'ArrowLeft' ? -1 : 1);
+      }
+    });
+  }
+  guideOpen.addEventListener('click', () => guide.showModal());
+  candleOpen.addEventListener('click', () => {
+    pair = ST.coin.symbol + '/USD';
+    source = ST.chartSource;
+    const {s,r} = ST.zoom;
+    const start = Math.max(0,s);
+    const end = Math.min(ST.candles.length,s+r);
+    bars = source && source !== 'Unavailable' && source !== 'Est. Preview'
+      ? ST.candles.slice(start,end).filter(bar => [bar.t,bar.o,bar.h,bar.l,bar.c].every(value=>Number.isFinite(value)&&value>0)).map(bar=>({...bar}))
+      : [];
+    cursor = Math.max(0,bars.length-1);
+    paint();
+    dialog.showModal();
+  });
+  prev.addEventListener('click', () => step(-1));
+  next.addEventListener('click', () => step(1));
+  dialog.addEventListener('close', () => { bars = []; });
+})();
+
 function setBeginnerChart(on = !beginnerChartMode){
   const chart=document.getElementById('chartTab');
   const button=document.getElementById('beginnerChartToggle');
@@ -8953,8 +9149,6 @@ function setBeginnerChart(on = !beginnerChartMode){
   button.textContent=beginnerChartMode?'Full dashboard':'Beginner view';
 
   if(beginnerChartMode){
-    const guide=document.getElementById('beginnerChartGuide');
-    if(guide)guide.open=false;
     const state=document.getElementById('cLoad');
     refreshBeginnerChartStatus(state?.style.display==='flex'&&document.getElementById('chartRetry')?.hidden?'loading':'');
   } else if(beginnerDrawingBefore){
@@ -9628,7 +9822,7 @@ window.togglePaperTrading = togglePaperTrading;
 window.setPTAmount = setPTAmount;
 window.openSimPosition = openSimPosition;
 window.closeSimPosition = closeSimPosition;
-window.savePaperTrading = savePaperTrading;
+
 window.resetSimWallet = resetSimWallet;
 window.openPnLModal = openPnLModal;
 window.openPnLModalById = openPnLModalById;

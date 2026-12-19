@@ -4831,20 +4831,37 @@ button{cursor:pointer;font-family:inherit;}
 #cLoad { text-align:center; padding:12px; }
 #chartRetry { min-height:44px; }
 /* Beginner chart: only display controls change; chart and market state are shared. */
-.beginner-chart-controls{flex:none;position:relative;padding:0 14px;background:var(--bg2);border-bottom:1px solid var(--border);color:var(--text)}
-.beginner-chart-controls[hidden]{display:none}
-#beginnerChartData{display:flex;align-items:center;min-height:32px;padding-block:3px;margin-right:155px;color:var(--text2);font-size:.7rem;line-height:1.3;overflow-wrap:anywhere}
-#beginnerChartGuide{margin:0}
-#beginnerChartGuide[open] .beginner-chart-guide{max-height:clamp(82px,24vh,180px);overflow:auto;overscroll-behavior:contain}
-#beginnerChartGuide summary{position:absolute;top:0;right:14px;list-style-position:inside;padding:0 3px;line-height:32px;min-height:32px;font-size:.72rem;font-weight:700;cursor:pointer;white-space:nowrap}
-#beginnerChartGuide summary:hover{text-decoration:underline}
-.beginner-chart-guide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px;margin:0;padding:6px 3px 12px}
-.beginner-chart-guide dt{font-size:.75rem;font-weight:800;margin-bottom:3px}
-.beginner-chart-guide dd{margin:0;color:var(--text2);font-size:.72rem;line-height:1.35}
+/* Keep the chart toolbar and its refresh button in the available center column. */
+.ch-tools{min-width:0;max-width:100%}
+.ch-tools-actions{max-width:100%;flex-wrap:wrap}
+.ch-tools-actions > *{flex-shrink:0}
+.beginner-chart-controls{flex:none;display:flex;align-items:center;justify-content:space-between;gap:2px 12px;flex-wrap:wrap;padding:2px 14px;background:var(--bg2);border-bottom:1px solid var(--border);color:var(--text)}
+.beginner-chart-controls[hidden],.chart-learning-dialog [hidden]{display:none}
+#beginnerChartData{flex:1 1 180px;color:var(--text2);font-size:.7rem;line-height:1.3;overflow-wrap:anywhere}
+.beginner-chart-actions{display:flex;flex-wrap:wrap;gap:4px}
+.beginner-chart-actions .ct,.chart-learning-dialog header .ct{min-height:44px;padding-inline:9px}
+.beginner-chart-guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin:12px 0 0}
+.beginner-chart-guide dt{font-weight:800;margin-bottom:4px}
+.beginner-chart-guide dd{margin:0;color:var(--text2);line-height:1.45}
+.chart-learning-dialog{box-sizing:border-box;width:min(540px,calc(100% - 20px));max-width:none;max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;margin:auto;padding:clamp(12px,4vw,22px);border:1px solid var(--border);border-radius:12px;background:var(--bg2);color:var(--text);box-shadow:0 16px 60px #0008;font-size:.88rem}
+.chart-learning-dialog::backdrop{background:#05081488}
+.chart-learning-dialog header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.chart-learning-dialog h2{margin:0;font-size:1.2rem;line-height:1.2}
+.chart-learning-dialog p{margin:10px 0;line-height:1.45}
+.chart-learning-dialog :focus-visible,.beginner-chart-actions :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.candle-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0}
+.candle-values div{padding:8px;border:1px solid var(--border);border-radius:6px}
+.candle-values dt,.chart-learning-dialog .candle-help,.chart-learning-dialog .candle-meta{color:var(--text2);font-size:.79rem}
+.candle-values dd{margin:.25em 0 0;font-weight:700;overflow-wrap:anywhere}
+.chart-learning-dialog .ct[aria-disabled="true"]{opacity:.5;cursor:default !important}
+@media(max-width:420px){.beginner-chart-guide{grid-template-columns:1fr}}
+@media(max-height:520px) and (orientation:landscape){
+  .ch-tools-actions{flex-wrap:nowrap;max-width:none}
+}
 .ch-tools-actions .beginner-chart-button,.ch-tools-actions .beginner-chart-fit{flex:none;min-height:30px;white-space:nowrap}
 .ch-tools-actions .beginner-chart-button[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
 #chartTab:not(.beginner-chart-mode) .beginner-chart-fit,
-#chartTab.beginner-chart-mode .ch-tools-actions > :not(#candleBtn):not(#lineBtn):not(.beginner-chart-button):not(.beginner-chart-fit),
+#chartTab.beginner-chart-mode .ch-tools-actions > :not(#candleBtn):not(#lineBtn):not(.beginner-chart-button):not(.beginner-chart-fit):not(.tt-views-open),
 #chartTab.beginner-chart-mode #rightPanel,
 #chartTab.beginner-chart-mode #patternBanner,
 #chartTab.beginner-chart-mode #paperTradeBar,
@@ -4853,9 +4870,6 @@ button{cursor:pointer;font-family:inherit;}
 #chartTab.beginner-chart-mode .bottom-tools-row{display:none !important}
 @media(max-width:768px){
   .beginner-chart-controls{padding-inline:10px}
-  #beginnerChartData{min-height:44px;margin-right:140px}
-  .beginner-chart-guide{grid-template-columns:1fr 1fr;gap:8px 10px}
-  #beginnerChartGuide summary{right:10px;line-height:44px;min-height:44px}
   .layout.mobile-view-chart .ch-tools-actions{flex-wrap:wrap}
   .layout.mobile-view-chart .ch-tools-actions .beginner-chart-button,
   .layout.mobile-view-chart .ch-tools-actions .beginner-chart-fit{flex:0 0 auto;min-height:44px !important;padding-inline:8px !important}
@@ -4878,3 +4892,66 @@ button{cursor:pointer;font-family:inherit;}
 .paper-review-actions button:disabled{opacity:.5;cursor:not-allowed;}
 .paper-review-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 @media(max-width:430px){.paper-review-actions button{flex:1 1 auto;}}
+
+/* A saved view is local to this browser and does not alter a watchlist. */
+.ch-tools-actions .tt-views-open { flex:none; min-height:30px; white-space:nowrap; }
+#chartViewsDialog { box-sizing:border-box; width:min(530px,calc(100% - 24px)); max-height:calc(100% - 24px);
+  padding:0; margin:auto; border:1px solid var(--border,#426080); border-radius:12px;
+  background:var(--bg2,#141e2c); color:var(--text,#ecf5ff); font:14px/1.45 system-ui,sans-serif;
+  overflow:auto; overscroll-behavior:contain; box-shadow:0 14px 70px #0009; }
+#chartViewsDialog::backdrop { background:#020912c9; }
+.tt-views-body { display:grid; gap:8px; padding:clamp(12px,3vw,20px); }
+.tt-views-body header { display:flex; align-items:start; justify-content:space-between; gap:8px; }
+.tt-views-body h2 { font-size:1.05rem; margin:0; }
+.tt-views-body p { margin:0; }
+#chartViewsCurrent,#chartViewsStatus { color:var(--accent,#81caff); overflow-wrap:anywhere; }
+#chartViewsStatus:empty { display:none; }
+#chartViewsForm label { display:block; margin:2px 0 4px; font-weight:600; }
+#chartViewsForm > div { display:flex; flex-wrap:wrap; gap:6px; }
+#chartViewsDialog input,#chartViewsDialog button { box-sizing:border-box; min-height:40px;
+  padding:5px 9px; border:1px solid var(--border,#496580); border-radius:6px; background:var(--bg3,#18263a); color:inherit; font:inherit; }
+#chartViewsDialog input { flex:1 1 120px; min-width:0; }
+#chartViewsDialog button {cursor:pointer}
+#chartViewsDialog button:disabled { opacity:.5; cursor:default; }
+#chartViewsDialog :focus-visible { outline:2px solid var(--accent,#81caff); outline-offset:2px; }
+#chartViewsList { display:grid; gap:6px; padding:0; margin:2px 0 0; list-style:none; }
+#chartViewsList li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; padding:7px 8px;
+  border:1px solid var(--border,#496580); border-radius:6px; }
+#chartViewsList li > div:first-child { flex:1 1 180px; min-width:0; overflow-wrap:anywhere; }
+#chartViewsList strong,#chartViewsList span { display:block; }
+#chartViewsList span { opacity:.84; font-size:.85em; }
+.tt-views-actions { display:flex; gap:5px; flex-wrap:wrap; }
+@media(max-width:768px) { .layout.mobile-view-chart .ch-tools-actions .tt-views-open { min-height:44px!important; padding-inline:8px!important; } }
+
+@media(max-height:640px) and (max-width:768px) and (orientation:portrait){
+  #chartTab.beginner-chart-mode #coinNewsLinkRow:not([hidden]){padding-block:0 !important}
+  #chartTab.beginner-chart-mode .beginner-chart-controls{gap:0}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #chartTab.beginner-chart-mode .beginner-chart-button,#chartTab.beginner-chart-mode .beginner-chart-fit{height:auto !important;min-height:30px !important}
+  #chartTab.beginner-chart-mode .ch-hdr{min-height:38px !important;height:38px !important}
+}
+
+/* The very shortest portrait screens need a scrollable chart pane rather
+   than squeezing candles and volume below their combined minimum height. */
+@media(max-height:640px) and (max-width:768px) and (orientation:portrait){
+  #chartTab.beginner-chart-mode .layout.mobile-view-chart .main{overflow-y:auto !important}
+  #chartTab.beginner-chart-mode .layout.mobile-view-chart .chart-and-right{flex:1 0 145px !important;min-height:145px !important;height:auto !important}
+}
+
+
+/* Local practice journal */
+#practiceNoteDialog label{display:block;margin:12px 0 6px;color:var(--text);}
+#practiceNoteText{display:block;box-sizing:border-box;width:100%;max-width:100%;resize:vertical;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:16px;}
+.pf-practice-row .pf-journal-left,.pf-practice-row .pf-journal-right{min-width:0;}
+.pf-practice-row .pf-journal-right{flex-wrap:wrap;}
+@media(max-width:560px){.pf-practice-row{flex-wrap:wrap}.pf-practice-row .pf-journal-right{width:100%;justify-content:flex-start;}}
+
+@media(max-width:768px) and (max-height:520px) and (orientation:landscape){
+  #chartTab .ch-hdr{height:auto !important;flex-wrap:wrap !important}
+  #chartTab .ch-tools{flex-direction:row !important;flex-wrap:nowrap !important;width:100% !important}
+  #chartTab .ch-tools-tf,#chartTab .ch-tools-actions{flex:0 0 auto;width:auto !important}
+  #chartTab .ch-tools .tf,#chartTab .ch-tools .ct{flex:0 0 auto !important}
+  #chartTab .main{overflow-y:auto !important}
+  #chartTab .chart-and-right{flex:1 0 145px !important;min-height:145px !important;height:auto !important}
+}

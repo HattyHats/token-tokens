@@ -20,6 +20,11 @@ Choose **Beginner view** in the chart toolbar to keep the coin, timeframe and ch
 
 Paper orders are simulations. Review the coin, amount, quote age and estimated units, then confirm explicitly. If the reviewed quote expires or the price moves beyond the review tolerance, update the quote and confirm again.
 
+**Explain this candle** summarizes a chart bar using its displayed history and source. **Saved views** stores the coin, timeframe, style, indicators, and Beginner choice in your browser, separately from watchlists. **Portfolio → Paper** contains the Practice Journal for notes on open and closed simulated trades.
+
+Price alerts check fresh, exact-asset quotes while Token-Tokens is open. They are not server-side notifications. Time Machine uses UTC dates and states the history and valuation coverage; the numbers are educational scenarios, not forecasts.
+
+
 ## 🛠 Build & Deploy
 
 The site's source is plain static files at the repo root; `npm run build` writes them into `dist/` with a release hash that covers the page, scripts, styles, service worker, and static assets. `dist/` is generated — never edit it by hand.

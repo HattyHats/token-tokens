@@ -5,7 +5,7 @@ const CACHE_NAME = PREFIX + BUILD_REV;
 const scope = new URL(self.registration.scope);
 const core = [
   './', './index.html',
-  `./main.js?v=${BUILD_REV}`, `./v10-features.js?v=${BUILD_REV}`, `./style.css?v=${BUILD_REV}`,
+  `./main.js?v=${BUILD_REV}`, `./v10-features.js?v=${BUILD_REV}`, `./chart-views.js?v=${BUILD_REV}`, `./style.css?v=${BUILD_REV}`,
   './manifest.json', './logo.png', './icon-192.png', './icon-512.png',
   './apple-touch-icon.png', './favicon.png'
 ].map(p => new URL(p, scope).href);

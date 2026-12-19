@@ -126,6 +126,7 @@
   <link rel="stylesheet" href="./style.css?v=10.15">
   <script defer src="./main.js?v=10.15"></script>
   <script defer src="./v10-features.js?v=10.15"></script>
+  <script defer src="./chart-views.js?v=10.15"></script>
   <script>
     // Ensure iPhone / iOS Dynamic Island & status bar safe-area clearance on cold start & full-screen viewports
     (function() {
@@ -349,6 +350,7 @@
           <button class="ct" id="lineBtn" onclick="setCT('line')">Line</button>
           <button type="button" id="beginnerChartToggle" class="ct beginner-chart-button"
             aria-controls="beginnerChartContent" aria-expanded="false" onclick="setBeginnerChart()">Beginner view</button>
+          <button type="button" class="ct tt-views-open" id="chartViewsBtn" aria-label="Saved chart views" aria-haspopup="dialog">Views</button>
           <button type="button" class="ct beginner-chart-fit" onclick="resetChartZoom()">Fit chart</button>
           <button class="ct" id="patternBtn" onclick="togglePatternScanner()" title="Toggle AI Chart Pattern Scanner">🎯 Patterns</button>
           <div class="compare-wrap" id="compareWrap">
@@ -390,8 +392,13 @@
 
     <section class="beginner-chart-controls" id="beginnerChartContent" aria-label="Beginner chart help" hidden>
         <span id="beginnerChartData" role="status"></span>
-        <details id="beginnerChartGuide">
-          <summary>How to read this chart</summary>
+        <div class="beginner-chart-actions">
+          <button type="button" class="ct" id="beginnerGuideOpen" aria-haspopup="dialog">How to read this chart</button>
+          <button type="button" class="ct" id="explainCandleOpen" aria-haspopup="dialog">Explain this candle</button>
+        </div>
+    </section>
+    <dialog class="chart-learning-dialog" id="beginnerChartGuide" aria-labelledby="beginnerChartGuideTitle">
+        <header><h2 id="beginnerChartGuideTitle">How to read this chart</h2><button type="button" class="ct" data-chart-learning-close>Close</button></header>
           <dl class="beginner-chart-guide">
             <div><dt>Time across the bottom</dt><dd>Older prices are on the left; newer prices are on the right.</dd></div>
             <div><dt>Price on the right</dt><dd>The numbers show the price in USD. Higher up means a higher price.</dd></div>
@@ -400,8 +407,26 @@
             <div><dt>Line is a simpler view</dt><dd>Line connects the closing prices. Switch back to Candle to see the open, high and low too.</dd></div>
             <div><dt>Check the data label</dt><dd>The latest quote and the chart’s historical prices are separate. Last known is not a current quote; if history is unavailable, use Retry chart.</dd></div>
           </dl>
-        </details>
-    </section>
+    </dialog>
+    <dialog class="chart-learning-dialog" id="explainCandleDialog" aria-labelledby="explainCandleTitle">
+      <header><h2 id="explainCandleTitle">Explain this candle</h2><button type="button" class="ct" data-chart-learning-close>Close</button></header>
+      <div aria-live="polite" aria-atomic="true">
+        <p id="explainCandleMeta" class="candle-meta"></p>
+        <p id="explainCandleSummary"></p>
+        <dl id="explainCandleValues" class="candle-values">
+          <div><dt>Open</dt><dd id="explainCandlePriceO"></dd></div>
+          <div><dt>Close</dt><dd id="explainCandlePriceC"></dd></div>
+          <div><dt>Low</dt><dd id="explainCandlePriceL"></dd></div>
+          <div><dt>High</dt><dd id="explainCandlePriceH"></dd></div>
+          <div><dt>Reported volume</dt><dd id="explainCandleVol"></dd></div>
+        </dl>
+      </div>
+      <div class="beginner-chart-actions">
+        <button type="button" id="explainCandlePrev" class="ct">← Earlier</button>
+        <button type="button" id="explainCandleNext" class="ct">Later →</button>
+      </div>
+      <p class="candle-help">Use the arrow buttons or Left and Right keys to browse the bars visible when opened. The latest bar may still be forming. This describes past prices, not what to do next.</p>
+    </dialog>
 
     <nav id="coinNewsLinkRow" aria-label="Read coin coverage" hidden style="padding:4px 14px;border-bottom:1px solid var(--border);background:var(--bg2);flex:none">
       <a id="coinNewsLink" style="display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;border:1px solid var(--border);border-radius:6px;color:var(--text);font:600 .75rem var(--font-ui);text-decoration:none"
@@ -1614,6 +1639,20 @@
     <button type="button" id="paperReviewCancel" class="v10-btn" autofocus>Cancel</button>
     <button type="button" id="paperReviewRefresh" class="v10-btn" hidden>Review new quote</button>
     <button type="button" id="paperReviewConfirm" class="v10-btn accent">Confirm simulated trade</button>
+  </div>
+</dialog>
+
+<dialog id="practiceNoteDialog" class="paper-review-dialog" aria-labelledby="practiceNoteTitle" aria-describedby="practiceNotePrivacy">
+  <div class="paper-review-kicker">PRACTICE JOURNAL</div>
+  <h2 id="practiceNoteTitle">Trade note</h2>
+  <p id="practiceNoteTrade"></p>
+  <p id="practiceNotePrivacy">Notes are saved on this browser and included in your backup. They are not sent anywhere.</p>
+  <label for="practiceNoteText">What did you learn or want to remember?</label>
+  <textarea id="practiceNoteText" rows="5" maxlength="1000"></textarea>
+  <p id="practiceNoteStatus" class="paper-review-status" role="status"></p>
+  <div class="paper-review-actions">
+    <button type="button" id="practiceNoteClose" class="v10-btn">Close</button>
+    <button type="button" id="practiceNoteSave" class="v10-btn accent">Save note</button>
   </div>
 </dialog>
 
