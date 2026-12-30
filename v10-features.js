@@ -84,16 +84,18 @@
       if (!item) return;
       const sym = (item.symbol || '').toUpperCase();
       if (!sym) return;
-      const prev = map.get(sym);
+      const id = String(item.id||'');
+      const key = assetIdentity(id,sym);
+      if(!key)return;
+      const prev = map.get(key);
       const price = item.price ?? item.quotes?.USD?.price ?? null;
       const change = item.change ?? item.quotes?.USD?.percent_change_24h ?? null;
       const mcap = item.mcap ?? item.quotes?.USD?.market_cap ?? null;
       const vol = item.vol ?? item.quotes?.USD?.volume_24h ?? null;
-      const id = item.id || prev?.id || sym.toLowerCase();
       const name = item.name || prev?.name || sym;
       const img = item.image || prev?.image || `https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color/${sym.toLowerCase()}.png`;
       if (!prev || ((price || 0) > 0 && !(prev.price > 0)) || ((mcap || 0) > (prev.mcap || 0))) {
-        map.set(sym, {
+        map.set(key, {
           id,
           name,
           symbol: sym,
@@ -127,10 +129,11 @@
     const ql = q.toLowerCase();
     const qu = q.toUpperCase();
     const pool = getTickerPool();
-    let hit = pool.find(t => t.id.toLowerCase() === ql)
-      || pool.find(t => t.symbol === qu)
-      || pool.find(t => t.name.toLowerCase() === ql)
-      || pool.find(t => t.symbol.startsWith(qu) || t.name.toLowerCase().includes(ql) || t.id.toLowerCase().includes(ql));
+    const symbols=pool.filter(t=>t.symbol===qu);
+    let hit=pool.find(t=>t.id.toLowerCase()===ql)
+      || (symbols.length===1?symbols[0]:null)
+      || pool.find(t=>t.name.toLowerCase()===ql);
+    if(!hit&&symbols.length>1)return null;
 
     if (!hit && typeof CC_SYM !== 'undefined') {
       const idMatch = Object.keys(CC_SYM).find(k => k.toLowerCase() === ql || CC_SYM[k].toUpperCase() === qu);
@@ -149,7 +152,7 @@
       }
     }
     if (hit) {
-      const liveP = window.LivePriceEngine?.getLivePrice?.(hit.symbol);
+      const liveP = exactAssetQuote(hit.id,hit.symbol)?.price;
       if (liveP && liveP > 0) hit.price = liveP;
       if ((!hit.mcap || hit.mcap <= 0) && typeof getCoinMcap === 'function') {
         const est = getCoinMcap({ id: hit.id, symbol: hit.symbol, price: hit.price || 0 });
@@ -161,10 +164,11 @@
     const cleanSym = qu.replace(/[^A-Z0-9]/g, '').slice(0, 12);
     if (!cleanSym) return null;
     return {
-      id: cleanSym.toLowerCase(),
+      id: 'manual:'+cleanSym.toLowerCase(),
+      manual:true,
       name: cleanSym,
       symbol: cleanSym,
-      price: window.LivePriceEngine?.getLivePrice?.(cleanSym) || null,
+      price: null,
       change: null,
       mcap: null,
       vol: null,
@@ -336,8 +340,8 @@
     if (typeof ST === 'undefined') return;
     if (!ST.watchlists || typeof ST.watchlists !== 'object' || !Object.keys(ST.watchlists).length) {
       ST.activeWlName = ST.activeWlName || 'Main';
-      ST.watchlists = { [ST.activeWlName]: ST.wl };
-    } else if (!ST.watchlists[ST.activeWlName]) {
+      ST.watchlists = Object.assign(Object.create(null),{ [ST.activeWlName]: ST.wl });
+    } else if (!Object.hasOwn(ST.watchlists,ST.activeWlName)) {
       ST.activeWlName = Object.keys(ST.watchlists)[0];
       ST.wl = ST.watchlists[ST.activeWlName];
     } else {
@@ -365,7 +369,7 @@
 
   function switchWatchlist(name) {
     ensureWatchlists();
-    if (!ST.watchlists[name]) return;
+    if (!Object.hasOwn(ST.watchlists,name)) return;
     ST.watchlists[ST.activeWlName] = ST.wl;
     ST.activeWlName = name;
     ST.wl = ST.watchlists[name];
@@ -381,7 +385,7 @@
     if (!raw) return;
     const clean = raw.trim().replace(/\s+/g, ' ').slice(0, 18);
     if (!clean) return;
-    if (ST.watchlists[clean]) {
+    if (Object.hasOwn(ST.watchlists,clean)) {
       switchWatchlist(clean);
       notify('Watchlist Exists', `Switched to "${clean}".`, 'info', 2200);
       return;
@@ -389,6 +393,7 @@
     const seed = ST.coin && ST.coin.id
       ? [{ id: ST.coin.id, name: ST.coin.name, symbol: ST.coin.symbol, image: ST.coin.image || '', price: ST.coin.price || 0, change: ST.coin.change || 0 }]
       : [{ id: 'bitcoin', name: 'Bitcoin', symbol: 'BTC', image: '', price: 0, change: 0 }];
+    ST.watchlists=Object.assign(Object.create(null),ST.watchlists);
     ST.watchlists[clean] = seed;
     switchWatchlist(clean);
     notify('📁 Watchlist Created', `"${clean}" created! Use search or Markets ★ to add coins.`, 'success', 3000);
@@ -593,15 +598,15 @@
   function updateMktLiveBadge() {
     const countEl = document.getElementById('mktLiveCount');
     if (!countEl) return;
-    const visSyms = new Set((MKT.data || []).map(c => (c.symbol || '').toUpperCase()));
+    const visSyms = new Set((MKT.data||[]).filter(c=>exactAssetQuote(c.id,c.symbol)?.kind==='stream').map(c=>assetIdentity(c.id,c.symbol)));
     let activeOnPage = 0;
     visSyms.forEach(s => { if (_mktLiveSyms.has(s)) activeOnPage++; });
-    countEl.textContent = String(activeOnPage || _mktLiveSyms.size);
+    countEl.textContent = String(activeOnPage);
   }
 
   function subscribeVisibleMarketRows() {
     if (!MKT.data || !MKT.data.length) return;
-    const syms = MKT.data.map(c => (c.symbol || '').toUpperCase()).filter(Boolean);
+    const syms = MKT.data.filter(c=>knownExchangeAsset(c.id,c.symbol)).map(c=>(c.symbol||'').toUpperCase()).filter(Boolean);
     if (window.LivePriceEngine && typeof window.LivePriceEngine.subscribeBatch === 'function') {
       window.LivePriceEngine.subscribeBatch(syms);
     }
@@ -640,29 +645,25 @@
     const tickers = (typeof FallbackMarketEngine !== 'undefined' && Array.isArray(FallbackMarketEngine._tickers))
       ? FallbackMarketEngine._tickers : [];
     if (!tickers.length) return;
-    const bySym = new Map();
-    tickers.forEach(t => {
-      const s = (t.symbol || '').toUpperCase();
-      if (s && !bySym.has(s)) bySym.set(s, t);
-    });
+    const byId = new Map(tickers.map(t=>[assetIdentity(t.id,t.symbol),t]));
     MKT.data.forEach(row => {
-      const sym = (row.symbol || '').toUpperCase();
-      if (_mktLiveSyms.has(sym)) return; // Already streaming real-time WebSocket ticks
-      const tk = bySym.get(sym);
+      const key=assetIdentity(row.id,row.symbol);
+      if (exactAssetQuote(row.id,row.symbol)?.kind==='stream') return;
+      const tk = byId.get(key);
       const p = tk?.quotes?.USD?.price;
       const chg = tk?.quotes?.USD?.percent_change_24h;
       const vol = tk?.quotes?.USD?.volume_24h;
       if (p > 0) {
-        updateMarketRowDOM(sym, p, chg, vol, false);
+        updateMarketRowDOM(key, p, chg, vol, false);
       }
     });
     updateMarketsKpis();
   }
 
-  function updateMarketRowDOM(sym, price, chg, vol, isWsLive) {
-    const item = (MKT.data || []).find(c => (c.symbol || '').toUpperCase() === sym);
-    const prevP = _mktPrevPrices[sym] ?? item?.price ?? price;
-    _mktPrevPrices[sym] = price;
+  function updateMarketRowDOM(key, price, chg, vol, isWsLive) {
+    const item = (MKT.data || []).find(c => assetIdentity(c.id,c.symbol)===key);
+    const prevP = _mktPrevPrices[key] ?? item?.price ?? price;
+    _mktPrevPrices[key] = price;
     if (item) {
       item.price = price;
       if (chg != null && isFinite(chg)) item.change = chg;
@@ -671,16 +672,16 @@
     if (!_mktVisible) return;
     const tbody = document.getElementById('mktTableBody');
     if (!tbody) return;
-    const tr = tbody.querySelector(`tr[data-mkt-sym="${CSS.escape ? CSS.escape(sym) : sym.replace(/[^A-Z0-9_-]/gi, '')}"]`);
+    const tr = [...tbody.querySelectorAll("tr[data-mkt-id]")].find(row=>row.dataset.mktId===key);
     if (!tr) return;
 
     const pCell = tr.querySelector('.mkt-price-cell');
     const pVal = tr.querySelector('.mkt-price-val');
     const liveDot = tr.querySelector('.mkt-row-live-dot');
     if (pVal) pVal.textContent = '$' + fmtPrice(price);
-    if (liveDot && isWsLive) {
-      liveDot.classList.add('on');
-      liveDot.title = 'Streaming live WebSocket ticks';
+    if (liveDot) {
+      liveDot.classList.toggle('on',!!isWsLive);
+      liveDot.title = isWsLive?'Streaming live WebSocket ticks':'Provider snapshot (not streaming)';
     }
     if (pCell && prevP > 0 && Math.abs(price - prevP) / prevP > 1e-6) {
       const cls = price > prevP ? 'mkt-flash-up' : 'mkt-flash-down';
@@ -709,16 +710,13 @@
     }
   }
 
-  function onLiveMarketTick(sym, price, open24h, vol24h) {
-    if (!sym || !price || price <= 0) return;
-    const s = sym.toUpperCase();
-    const isNewLive = !_mktLiveSyms.has(s);
-    _mktLiveSyms.add(s);
-
-    const chg = (open24h && open24h > 0) ? ((price - open24h) / open24h) * 100 : null;
-    const usdVol = (vol24h && vol24h > 0) ? (vol24h * price) : null;
-    updateMarketRowDOM(s, price, chg, usdVol, true);
-
+  function onLiveMarketTick(sym, price, open24h, vol24h, meta) {
+    if (!sym || !Number.isFinite(price) || price<=0 || meta?.kind!=='stream') return;
+    const ids=(MKT.data||[]).filter(c=>displayTickMatches(c,sym,meta));
+    const chg=open24h>0?((price-open24h)/open24h)*100:null;
+    const usdVol=vol24h>0?vol24h*price:null;
+    let isNewLive=false;
+    for(const item of ids){const key=assetIdentity(item.id,item.symbol);isNewLive||=!_mktLiveSyms.has(key);_mktLiveSyms.add(key);updateMarketRowDOM(key,price,chg,usdVol,true);}
     if (_mktVisible) {
       if (isNewLive) updateMktLiveBadge();
       const now = Date.now();
@@ -736,29 +734,30 @@
       tbody.innerHTML = `<tr><td colspan="9" class="mkt-loading-cell">No tokens matched "${safeEsc(MKT.q || MKT.cat)}". Try another keyword or sector.</td></tr>`;
       return;
     }
-    const wlIds = new Set((ST.wl || []).map(c => (c.symbol || '').toUpperCase()));
+    const wlIds = new Set((ST.wl || []).map(c => assetIdentity(c.id,c.symbol)));
     tbody.innerHTML = MKT.data.map((c, idx) => {
       const sym = (c.symbol || '').toUpperCase();
-      const liveP = window.LivePriceEngine?.getLivePrice?.(sym);
+      const key=assetIdentity(c.id,sym), feed=exactAssetQuote(c.id,sym);
+      const liveP=feed?.price;
       const price = (liveP && liveP > 0) ? liveP : c.price;
-      const open24 = window.LivePriceEngine?.open24Map?.[sym];
+      const open24 = feed?.kind==='stream' && knownExchangeAsset(c.id,sym) ? window.LivePriceEngine?.open24Map?.[sym] : null;
       const chg = (liveP && open24 > 0)
         ? ((liveP - open24) / open24) * 100
         : (c.change != null ? Number(c.change) : null);
       const chgCls = chg != null && chg >= 0 ? 'pos' : 'neg';
       const chgStr = chg != null ? `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%` : '—';
-      const starred = wlIds.has(sym);
-      const isLive = _mktLiveSyms.has(sym);
-      if (price > 0) _mktPrevPrices[sym] = price;
+      const starred = wlIds.has(key);
+      const isLive = feed?.kind==='stream';
+      if (price > 0) _mktPrevPrices[key] = price;
       const col = coinColor(sym);
       const abbr = safeEsc(sym.substring(0, 3));
       const safeImg = safeHref(c.image);
       const imgHtml = safeImg
-        ? `<img class="mkt-coin-img" src="${safeEsc(safeImg)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=mkt-coin-fb style=background:${col}22;color:var(--text);>${abbr}</span>'">`
+        ? `<img class="mkt-coin-img" src="${safeEsc(safeImg)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=mkt-coin-fb style=background:${col}22;color:var(--text);>◈</span>'">`
         : `<span class="mkt-coin-fb" style="background:${col}22;color:var(--text);">${abbr}</span>`;
       const momPct = chg != null ? Math.min(100, Math.max(8, Math.abs(chg) * 6)) : 10;
       const momCol = chg != null && chg >= 0 ? 'var(--green)' : 'var(--red)';
-      const rk = c.rank || ((MKT.page - 1) * MKT.per + idx + 1);
+      const rk = Number(c.rank) || ((MKT.page - 1) * MKT.per + idx + 1);
       const safeId = safeJs(c.id || sym.toLowerCase());
       const safeName = safeJs(c.name || sym);
       const safeSym = safeJs(sym);
@@ -766,7 +765,7 @@
       const pNum = Number(price) || 0;
       const mNum = Number(c.mcap) || 0;
 
-      return `<tr data-mkt-sym="${safeEsc(sym)}" onclick="openMarketCoinChart('${safeId}','${safeName}','${safeSym}','${safeImgJs}',${pNum},${mNum})">
+      return `<tr data-mkt-sym="${safeEsc(sym)}" data-mkt-id="${safeEsc(key)}" onclick="openMarketCoinChart('${safeId}','${safeName}','${safeSym}','${safeImgJs}',${pNum},${mNum})">
         <td class="col-star" onclick="event.stopPropagation()">
           <button type="button" class="mkt-star-btn${starred ? ' on' : ''}" onclick="toggleStarWL('${safeId}','${safeName}','${safeSym}','${safeImgJs}',${pNum},event)" title="${starred ? 'Remove from watchlist' : 'Add to active watchlist'}">${starred ? '★' : '☆'}</button>
         </td>
@@ -818,7 +817,7 @@
     if (e) e.stopPropagation();
     ensureWatchlists();
     const s = (sym || '').toUpperCase();
-    const idx = ST.wl.findIndex(c => (c.symbol || '').toUpperCase() === s || c.id === id);
+    const idx = ST.wl.findIndex(c => assetIdentity(c.id,c.symbol)===assetIdentity(id,s));
     if (idx >= 0) {
       if (ST.wl.length <= 1) {
         notify('Watchlist Notice', 'Keep at least 1 coin in your watchlist.', 'warn', 2200);
@@ -852,20 +851,69 @@
   let _pfDropIdx = 0;
   let _pfEditSym = null;
 
+  let holdingReadError=false, holdingQuotes=new Map(), holdingPollAt=0, holdingPending=null, holdingTimer=null, holdingEditBase=null,holdingCooldown=0,holdingPage=0;
+  function validateHoldings(list) {
+    if(!Array.isArray(list)||list.length>2000)throw Error('Invalid holdings list.');
+    const seen=new Set();
+    return list.map(raw=>{
+      if(!raw||typeof raw!=='object'||typeof raw.symbol!=='string'||!raw.symbol.trim()||raw.symbol.length>40||
+         !Number.isFinite(Number(raw.qty))||Number(raw.qty)<=0||!Number.isFinite(Number(raw.avgPrice))||Number(raw.avgPrice)<0)throw Error('Invalid holding.');
+      const symbol=raw.symbol.toUpperCase(),id=typeof raw.id==='string'&&raw.id?raw.id:'manual:'+symbol.toLowerCase();
+      if(id.length>160||!Number.isFinite(Number(raw.qty)*Number(raw.avgPrice)))throw Error('Invalid holding size.');
+      const key=assetIdentity(id,symbol);
+      if(seen.has(key))throw Error('Duplicate exact assets in holding backup; review first.');
+      seen.add(key);
+      return {...raw,id,symbol,name:String(raw.name||symbol).slice(0,160),qty:Number(raw.qty),avgPrice:Number(raw.avgPrice),image:safeHref(raw.image)};
+    });
+  }
+  function readHoldings() {
+    const raw=localStorage.getItem(HOLDINGS_KEY);
+    return validateHoldings(raw?JSON.parse(raw):[]);
+  }
   function loadHoldings() {
-    try {
-      const raw = localStorage.getItem(HOLDINGS_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      _holdings = Array.isArray(parsed) ? parsed.filter(h => h && h.symbol && Number(h.qty) > 0) : [];
-    } catch (e) {
-      _holdings = [];
-    }
+    try{_holdings=readHoldings();holdingReadError=false;}catch{holdingReadError=true;}
     return _holdings;
   }
-
-  function saveHoldings() {
-    try { localStorage.setItem(HOLDINGS_KEY, JSON.stringify(_holdings)); } catch (e) {}
+  async function changeHoldings(mutate) {
+    try{
+      return await ttWithLocks([HOLDINGS_KEY],()=>{
+        const next=readHoldings();
+        if(mutate(next)===false)return false;
+        const validated=validateHoldings(next);
+        localStorage.setItem(HOLDINGS_KEY,JSON.stringify(validated));
+        _holdings=validated;holdingReadError=false;return true;
+      });
+    }catch(e){notify('Holding not saved',e?.message?.startsWith('Invalid')||e?.message?.startsWith('Duplicate')?e.message:'Browser storage could not safely save this holding. Existing records were kept.','warn',4000);return false;}
   }
+  function holdingQuote(asset) {
+    if(!asset||asset.id?.startsWith('manual:')||navigator.onLine===false)return null;
+    const key=assetIdentity(asset.id,asset.symbol);
+    const stream=exactAssetQuote(asset.id,asset.symbol);
+    const snap=holdingQuotes.get(key);
+    const usable=snap&&Date.now()-snap.at>=-5000&&Date.now()-snap.at<=90000?snap:null;
+    return stream&&(!usable||stream.at>=usable.at)?stream:usable;
+  }
+  async function fetchHoldingQuotes(assets,force=false) {
+    if(holdingPending){await holdingPending;if(!force)return;}
+    const keys=[...new Set(assets.filter(a=>a?.id&&!a.id.startsWith('manual:')).map(a=>assetIdentity(a.id,a.symbol)).filter(id=>/^[a-z0-9._-]{1,128}$/i.test(id)))];
+    if(!keys.length||navigator.onLine===false||Date.now()<holdingCooldown||(!force&&Date.now()-holdingPollAt<30000))return;
+    const offset=force?0:(holdingPage++%Math.ceil(keys.length/80))*80;const batch=keys.slice(offset,offset+80);
+    holdingPollAt=Date.now();
+    holdingPending=(async()=>{try{
+      const response=await fetch(CG+'/simple/price?'+new URLSearchParams({ids:batch.join(','),vs_currencies:'usd',include_last_updated_at:'true'}),{cache:'no-store',signal:AbortSignal.timeout(5000)});
+      if(response.status===429)holdingCooldown=Date.now()+60000;
+      if(!response.ok)return;const data=await response.json();
+      for(const id of batch){const entry=data[id],at=Number(entry?.last_updated_at)*1000,price=Number(entry?.usd);
+        if(price>0&&Number.isFinite(price)&&Date.now()-at>=-5000&&Date.now()-at<=90000)holdingQuotes.set(id,{price,at,kind:'snapshot',source:'CoinGecko snapshot'});
+      }
+    }catch{}finally{holdingPending=null;}})();
+    await holdingPending;
+  }
+  function refreshHoldingQuotes(){
+    if(document.hidden||document.getElementById('portfolioSec')?.style.display==='none'||_pfSubTab!=='holdings')return;
+    fetchHoldingQuotes(_holdings).then(()=>{if(document.getElementById('portfolioSec')?.style.display!=='none'&&_pfSubTab==='holdings')renderHoldingsPane(false);});
+  }
+  function ensureHoldingTimer(){if(!holdingTimer)holdingTimer=setInterval(refreshHoldingQuotes,5000);}
 
   function setPortfolioSubTab(tab) {
     _pfSubTab = tab === 'paper' ? 'paper' : 'holdings';
@@ -947,17 +995,17 @@
       const col = coinColor(sym);
       const abbr = safeEsc(sym.slice(0, 3));
       const safeImg = safeHref(t.image);
-      const liveP = window.LivePriceEngine?.getLivePrice?.(sym) || t.price || 0;
+      const liveP = holdingQuote(t)?.price || t.price || 0;
       const chg = t.change != null ? Number(t.change) : null;
       const chgCls = chg != null && chg >= 0 ? 'pos' : 'neg';
       const imgHtml = safeImg
-        ? `<img class="pf-drop-img" src="${safeEsc(safeImg)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=pf-drop-fb style=background:${col}22;color:var(--text);>${abbr}</span>'">`
+        ? `<img class="pf-drop-img" src="${safeEsc(safeImg)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=pf-drop-fb style=background:${col}22;color:var(--text);>◈</span>'">`
         : `<span class="pf-drop-fb" style="background:${col}22;color:var(--text);">${abbr}</span>`;
       return `<div class="pf-drop-item${idx === _pfDropIdx ? ' active' : ''}" role="option" data-pf-idx="${idx}" onmousedown="event.preventDefault();selectPfToken(${idx})">
         <div class="pf-drop-left">${imgHtml}
           <div>
             <div class="pf-drop-name">${safeEsc(t.name || sym)}</div>
-            <div class="pf-drop-sym">${safeEsc(sym)}${t.rank && t.rank < 9999 ? ` · #${t.rank}` : ''}</div>
+            <div class="pf-drop-sym">${safeEsc(sym)} · ${safeEsc(t.id)}${Number(t.rank)>0&&Number(t.rank)<9999?` · #${Number(t.rank)}`:''}</div>
           </div>
         </div>
         <div class="pf-drop-right">
@@ -1004,7 +1052,8 @@
   }
 
   function quickPickPortfolioToken(sym) {
-    const meta = resolveTokenMeta(sym);
+    const id=Object.keys(CC_SYM).find(k=>CC_SYM[k]===sym);
+    const meta = resolveTokenMeta(id||sym);
     if (!meta) return;
     applyPickedPfToken(meta);
     closePfTokenDropdown();
@@ -1012,8 +1061,7 @@
   }
 
   function applyPickedPfToken(meta) {
-    const liveP = window.LivePriceEngine?.getLivePrice?.(meta.symbol) || meta.price || 0;
-    _pfPickedToken = { ...meta, price: liveP };
+    _pfPickedToken={...meta};
     const inp = document.getElementById('pfCoinIn');
     const clr = document.getElementById('pfCoinClearBtn');
     if (inp) inp.value = meta.symbol;
@@ -1021,6 +1069,8 @@
     syncPfQuickChipHighlight(meta.symbol);
     updatePfSelectedHint();
     updatePfFormPreview();
+    const selected=_pfPickedToken;
+    (holdingQuote(selected)?Promise.resolve():fetchHoldingQuotes([selected],true)).then(()=>{if(_pfPickedToken===selected){updatePfSelectedHint();updatePfFormPreview();}});
   }
 
   function clearPfTokenInput() {
@@ -1047,88 +1097,56 @@
     if (!hint) return;
     const val = (document.getElementById('pfCoinIn')?.value || '').trim();
     const meta = _pfPickedToken || (val ? resolveTokenMeta(val) : null);
-    if (meta && meta.price > 0) {
-      hint.textContent = `· ${meta.name} Live: $${fmtPrice(meta.price)}`;
+    const quote=holdingQuote(meta);
+    if (meta && quote) {
+      hint.textContent = `· ${meta.name} · ${quote.kind==='stream'?'Stream':'Recent snapshot'}: $${fmtPrice(quote.price)}`;
     } else if (meta) {
-      hint.textContent = `· ${meta.name}`;
+      hint.textContent = `· ${meta.name} · No verified current quote`;
     } else {
       hint.textContent = '';
     }
   }
 
   async function useLivePriceForHolding() {
-    const val = (document.getElementById('pfCoinIn')?.value || '').trim();
-    if (!val) {
-      notify('Pick a Token First', 'Select a coin above to fill its current market price.', 'info', 2200);
-      openPfTokenDropdown();
-      return;
-    }
-    const meta = _pfPickedToken || resolveTokenMeta(val);
-    let liveP = meta?.price || 0;
-    if ((!liveP || liveP <= 0) && meta && typeof fetchCCPrice === 'function') {
-      try {
-        const res = await fetchCCPrice(meta.symbol, meta.id);
-        if (res && res.price > 0) liveP = res.price;
-      } catch (e) {}
-    }
-    if (liveP > 0) {
-      const avgIn = document.getElementById('pfAvgIn');
-      if (avgIn) avgIn.value = liveP >= 1 ? Number(liveP.toFixed(4)) : Number(liveP.toPrecision(5));
-      updatePfFormPreview();
-    } else {
-      notify('Price Unavailable', 'Could not fetch live price right now — enter manually.', 'warn', 2400);
-    }
-  }
-
-  function updatePfFormPreview() {
-    const el = document.getElementById('pfFormPreview');
-    if (!el) return;
-    const val = (document.getElementById('pfCoinIn')?.value || '').trim();
-    const qty = parseFloat(document.getElementById('pfQtyIn')?.value || '');
-    const avgRaw = parseFloat(document.getElementById('pfAvgIn')?.value || '');
-    const meta = _pfPickedToken || (val ? resolveTokenMeta(val) : null);
-    if (!meta || !isFinite(qty) || qty <= 0) {
-      el.innerHTML = 'Select a token and enter quantity to preview live valuation.';
-      return;
-    }
-    const liveP = window.LivePriceEngine?.getLivePrice?.(meta.symbol) || meta.price || 0;
-    const avgP = (isFinite(avgRaw) && avgRaw >= 0) ? avgRaw : liveP;
-    const curVal = qty * liveP;
-    const costVal = qty * avgP;
-    const pnl = curVal - costVal;
-    const pct = costVal > 0 ? (pnl / costVal) * 100 : 0;
-    const cls = pnl >= 0 ? 'pos' : 'neg';
-    if (liveP > 0) {
-      el.innerHTML = `<span><b>${qty} ${safeEsc(meta.symbol)}</b> ≈ <b class="hl-cyan">$${fmtPrice(curVal)}</b></span><span>Cost: $${fmtPrice(costVal)} · Est. P&amp;L: <b class="${cls}">${pnl >= 0 ? '+' : '-'}$${fmtPrice(Math.abs(pnl))} (${pnl >= 0 ? '+' : ''}${pct.toFixed(1)}%)</b></span>`;
-    } else {
-      el.innerHTML = `<span><b>${qty} ${safeEsc(meta.symbol)}</b> · Cost Basis: <b>$${fmtPrice(costVal)}</b></span>`;
-    }
-  }
-
-  function editPortfolioHolding(sym) {
-    loadHoldings();
-    const h = _holdings.find(x => x.symbol.toUpperCase() === String(sym || '').toUpperCase());
-    if (!h) return;
-    _pfEditSym = h.symbol.toUpperCase();
-    const meta = resolveTokenMeta(h.symbol) || { id: h.id, symbol: h.symbol, name: h.name, price: getHoldingLivePrice(h), image: h.image };
-    applyPickedPfToken(meta);
-    const qtyIn = document.getElementById('pfQtyIn');
-    const avgIn = document.getElementById('pfAvgIn');
-    if (qtyIn) qtyIn.value = h.qty;
-    if (avgIn) avgIn.value = h.avgPrice >= 1 ? Number(h.avgPrice.toFixed(4)) : h.avgPrice;
-    const title = document.getElementById('pfFormTitle');
-    const subBtn = document.getElementById('pfSubmitBtn');
-    const cancelBtn = document.getElementById('pfCancelEditBtn');
-    if (title) title.textContent = `✏️ Edit ${h.symbol} Holding`;
-    if (subBtn) subBtn.textContent = `✓ Update ${h.symbol} Holding`;
-    if (cancelBtn) cancelBtn.style.display = 'inline-flex';
+    const val=(document.getElementById('pfCoinIn')?.value||'').trim();
+    const meta=_pfPickedToken||resolveTokenMeta(val);
+    if(!meta)return notify('Select an exact token','Choose a token from the picker first.','info');
+    const tokenBefore=_pfPickedToken,inputBefore=val;
+    if(!holdingQuote(meta))await fetchHoldingQuotes([meta],true);
+    if(_pfPickedToken!==tokenBefore||(document.getElementById('pfCoinIn')?.value||'').trim()!==inputBefore)return;
+    const quote=holdingQuote(meta);
+    if(!quote)return notify('Price unavailable','Enter the actual average price manually.','warn');
+    document.getElementById('pfAvgIn').value=quote.price;
     updatePfFormPreview();
-    document.getElementById('pfAddForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    qtyIn?.focus();
+  }
+  function updatePfFormPreview() {
+    const el=document.getElementById('pfFormPreview');if(!el)return;
+    const val=(document.getElementById('pfCoinIn')?.value||'').trim(),qty=Number(document.getElementById('pfQtyIn')?.value);
+    const avgVal=document.getElementById('pfAvgIn')?.value||'',avg=avgVal===''?null:Number(avgVal);
+    const meta=_pfPickedToken||(val?resolveTokenMeta(val):null);
+    if(!meta||!Number.isFinite(qty)||qty<=0){el.textContent='Choose an exact token and enter quantity to preview valuation.';return;}
+    const quote=holdingQuote(meta), cost=avg!==null&&Number.isFinite(avg)&&avg>=0?qty*avg:null;
+    if(!quote){el.textContent=(cost!==null?'Cost basis: $'+fmtPrice(cost)+' · ':'')+'Current value unavailable. Cost is not a market quote.';return;}
+    el.textContent='Estimated value: $'+fmtPrice(qty*quote.price)+' · '+(quote.kind==='stream'?'streaming quote':'recent snapshot')+(cost!==null?' · Cost basis: $'+fmtPrice(cost):' · Enter an average cost, or use this quote.');
+  }
+
+  function editPortfolioHolding(id) {
+    loadHoldings();
+    const h=_holdings.find(x=>assetIdentity(x.id,x.symbol)===id);
+    if(!h)return;
+    _pfEditSym=id;holdingEditBase=JSON.stringify(h);
+    applyPickedPfToken(h);
+    document.getElementById('pfQtyIn').value=h.qty;
+    document.getElementById('pfAvgIn').value=h.avgPrice;
+    document.getElementById('pfFormTitle').textContent='Edit '+h.symbol+' holding';
+    document.getElementById('pfSubmitBtn').textContent='Update '+h.symbol+' holding';
+    document.getElementById('pfCancelEditBtn').style.display='inline-flex';
+    updatePfFormPreview();document.getElementById('pfAddForm')?.scrollIntoView({block:'center'});document.getElementById('pfQtyIn')?.focus();
   }
 
   function cancelEditHolding() {
     _pfEditSym = null;
+    holdingEditBase=null;
     _pfPickedToken = null;
     const coinIn = document.getElementById('pfCoinIn');
     const qtyIn = document.getElementById('pfQtyIn');
@@ -1149,103 +1167,41 @@
     updatePfFormPreview();
   }
 
+  let holdingSubmitPending=false;
   async function addPortfolioHolding(e) {
-    if (e) e.preventDefault();
+    e?.preventDefault();if(holdingSubmitPending)return;
     closePfTokenDropdown();
-    const coinIn = document.getElementById('pfCoinIn');
-    const qtyIn = document.getElementById('pfQtyIn');
-    const avgIn = document.getElementById('pfAvgIn');
-    const rawSym = (coinIn?.value || '').trim();
-    const qty = parseFloat(qtyIn?.value || '0');
-    const avgRaw = parseFloat(avgIn?.value || '');
-    if (!rawSym || !isFinite(qty) || qty <= 0) {
-      notify('Invalid Input', 'Enter a valid token symbol and positive quantity.', 'warn', 2400);
-      return;
-    }
-    const meta = (_pfPickedToken && _pfPickedToken.symbol.toUpperCase() === rawSym.toUpperCase())
-      ? _pfPickedToken
-      : resolveTokenMeta(rawSym);
-    if (!meta) {
-      notify('Token Not Found', `Could not recognize "${rawSym}".`, 'warn', 2400);
-      return;
-    }
-    let liveP = window.LivePriceEngine?.getLivePrice?.(meta.symbol) || meta.price || 0;
-    if ((!liveP || liveP <= 0) && typeof fetchCCPrice === 'function') {
-      try {
-        const res = await fetchCCPrice(meta.symbol, meta.id);
-        if (res && res.price > 0) liveP = res.price;
-      } catch (err) {}
-    }
-    const avgPrice = (isFinite(avgRaw) && avgRaw >= 0) ? avgRaw : (liveP || 0);
-
-    loadHoldings();
-    const isEditing = !!_pfEditSym;
-    const matchSym = isEditing ? _pfEditSym : meta.symbol.toUpperCase();
-    const existing = _holdings.find(h => h.symbol.toUpperCase() === matchSym);
-
-    if (existing && isEditing) {
-      existing.id = meta.id;
-      existing.symbol = meta.symbol;
-      existing.name = meta.name;
-      existing.qty = qty;
-      existing.avgPrice = avgPrice;
-      existing.image = meta.image || existing.image;
-      if (liveP > 0) existing.lastPrice = liveP;
-    } else if (existing) {
-      const totalQty = existing.qty + qty;
-      const weightedAvg = ((existing.qty * (existing.avgPrice || 0)) + (qty * avgPrice)) / totalQty;
-      existing.qty = totalQty;
-      existing.avgPrice = weightedAvg;
-      existing.id = meta.id;
-      existing.name = meta.name;
-      existing.image = meta.image;
-      if (liveP > 0) existing.lastPrice = liveP;
-    } else {
-      _holdings.push({
-        id: meta.id,
-        symbol: meta.symbol,
-        name: meta.name,
-        qty,
-        avgPrice,
-        lastPrice: liveP || avgPrice,
-        image: meta.image || ''
+    const raw=(document.getElementById('pfCoinIn')?.value||'').trim(),qty=Number(document.getElementById('pfQtyIn')?.value);
+    const avgVal=document.getElementById('pfAvgIn')?.value||'';
+    const meta=_pfPickedToken&&_pfPickedToken.symbol.toUpperCase()===raw.toUpperCase()?_pfPickedToken:resolveTokenMeta(raw);
+    if(!meta||!Number.isFinite(qty)||qty<=0)return notify('Check holding details','Select an exact asset and enter a positive quantity. Ambiguous symbols require the picker.','warn');
+    const editId=_pfEditSym,oldRecord=holdingEditBase, key=assetIdentity(meta.id,meta.symbol);
+    if(editId&&key!==editId)return notify('Token identity changed','Cancel edit and add the different asset separately.','warn');
+    let avg=avgVal===''?holdingQuote(meta)?.price:Number(avgVal);
+    if(!Number.isFinite(avg)||avg<0||!Number.isFinite(qty*avg))return notify('Average cost required','Enter the actual cost or choose Use Live when a verified quote is available.','warn');
+    holdingSubmitPending=true;
+    try{
+      const ok=await changeHoldings(list=>{
+        const existing=list.find(h=>assetIdentity(h.id,h.symbol)===key);
+        if(editId){
+          if(!existing||JSON.stringify(existing)!==oldRecord){notify('Holding changed','Another tab edited it; reopen the holding before changing it.','warn');return false;}
+          Object.assign(existing,{qty,avgPrice:avg});
+        } else if(existing){
+          const total=existing.qty+qty, cost=existing.qty*existing.avgPrice+qty*avg;
+          if(!Number.isFinite(total)||!Number.isFinite(cost))return false;
+          existing.qty=total;existing.avgPrice=cost/total;
+        } else list.push({id:meta.id,symbol:meta.symbol,name:meta.name,qty,avgPrice:avg,image:safeHref(meta.image),lastPrice:0});
+        return true;
       });
-    }
-    saveHoldings();
-    cancelEditHolding();
-    renderPortfolioWorkspace();
-    notify(
-      isEditing ? '✓ Holding Updated' : '💼 Holding Saved',
-      `${qty} ${meta.symbol} saved privately in your browser.`,
-      'success',
-      2600
-    );
+      if(!ok)return;cancelEditHolding();renderPortfolioWorkspace();
+      notify(editId?'Holding updated':'Holding saved',meta.symbol+' saved in your browser.','success');
+    }finally{holdingSubmitPending=false;}
   }
-
-  function deletePortfolioHolding(sym) {
-    loadHoldings();
-    _holdings = _holdings.filter(h => h.symbol.toUpperCase() !== String(sym || '').toUpperCase());
-    if (_pfEditSym && _pfEditSym === String(sym || '').toUpperCase()) cancelEditHolding();
-    saveHoldings();
-    renderPortfolioWorkspace();
-    notify('Holding Removed', `Removed ${sym} from your local portfolio.`, 'info', 2200);
+  async function deletePortfolioHolding(id) {
+    const ok=await changeHoldings(list=>{const i=list.findIndex(h=>assetIdentity(h.id,h.symbol)===id);if(i<0)return false;list.splice(i,1);return true;});
+    if(!ok)return;if(_pfEditSym===id)cancelEditHolding();renderPortfolioWorkspace();notify('Holding removed','Removed from your local portfolio.','info');
   }
-
-  function getHoldingLivePrice(h) {
-    const sym = (h.symbol || '').toUpperCase();
-    const lp = window.LivePriceEngine?.getLivePrice?.(sym);
-    if (lp && lp > 0) return lp;
-    if (typeof ST !== 'undefined') {
-      if (ST.coin && (ST.coin.symbol || '').toUpperCase() === sym && ST.coin.price > 0) return ST.coin.price;
-      const wl = (ST.wl || []).find(c => (c.symbol || '').toUpperCase() === sym && c.price > 0);
-      if (wl) return wl.price;
-    }
-    const tk = (typeof FallbackMarketEngine !== 'undefined' && Array.isArray(FallbackMarketEngine._tickers))
-      ? FallbackMarketEngine._tickers.find(t => (t.symbol || '').toUpperCase() === sym)
-      : null;
-    if (tk?.quotes?.USD?.price > 0) return tk.quotes.USD.price;
-    return h.lastPrice || h.avgPrice || 0;
-  }
+  function getHoldingLivePrice(h) { return holdingQuote(h)?.price??null; }
 
   function onLivePortfolioTick(sym, price) {
     const sec = document.getElementById('portfolioSec');
@@ -1265,124 +1221,45 @@
     }
   }
 
-  function renderHoldingsPane() {
-    loadHoldings();
-    // Subscribe held coins to live WebSocket ticks for real-time mark-to-market
-    if (_holdings.length && window.LivePriceEngine && typeof window.LivePriceEngine.subscribeBatch === 'function') {
-      window.LivePriceEngine.subscribeBatch(_holdings.map(h => h.symbol));
-    }
-
-    let totalVal = 0;
-    let totalCost = 0;
-    let best = null;
-
-    const enriched = _holdings.map(h => {
-      const liveP = getHoldingLivePrice(h);
-      if (liveP > 0 && liveP !== h.lastPrice) h.lastPrice = liveP;
-      const val = h.qty * liveP;
-      const cost = h.qty * (h.avgPrice || 0);
-      const pnl = val - cost;
-      const pnlPct = cost > 0 ? (pnl / cost) * 100 : 0;
-      totalVal += val;
-      totalCost += cost;
-      const row = { ...h, liveP, val, cost, pnl, pnlPct };
-      if (!best || row.pnlPct > best.pnlPct) best = row;
-      return row;
-    }).sort((a, b) => b.val - a.val);
-
-    const totalPnl = totalVal - totalCost;
-    const totalPnlPct = totalCost > 0 ? (totalPnl / totalCost) * 100 : 0;
-
-    const setT = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-    setT('pfTotalVal', '$' + fmtPrice(totalVal));
-    setT('pfTotalSub', `${enriched.length} asset${enriched.length !== 1 ? 's' : ''} · Live mark-to-market`);
-    setT('pfTotalCost', '$' + fmtPrice(totalCost));
-    setT('pfCostSub', enriched.length ? 'Weighted average basis' : 'Add your first holding');
-    setT('pfAllocCount', `${enriched.length} Asset${enriched.length !== 1 ? 's' : ''}`);
-    setT('pfHoldingsCountBadge', `${enriched.length} asset${enriched.length !== 1 ? 's' : ''}`);
-
-    const pnlEl = document.getElementById('pfTotalPnl');
-    if (pnlEl) {
-      const sign = totalPnl >= 0 ? '+' : '-';
-      pnlEl.className = 'mkt-kpi-v ' + (totalPnl >= 0 ? 'pos' : 'neg');
-      pnlEl.textContent = `${sign}$${fmtPrice(Math.abs(totalPnl))}`;
-    }
-    setT('pfPnlSub', `${totalPnl >= 0 ? '+' : ''}${totalPnlPct.toFixed(2)}% overall return`);
-
-    const bestEl = document.getElementById('pfBestAsset');
-    if (bestEl) {
-      bestEl.textContent = best ? `${best.symbol} ${best.pnlPct >= 0 ? '+' : ''}${best.pnlPct.toFixed(1)}%` : '—';
-      bestEl.className = 'mkt-kpi-v ' + (!best || best.pnlPct >= 0 ? 'pos' : 'neg');
-    }
-    setT('pfBestSub', best ? `${best.name} · $${fmtPrice(best.val)}` : 'Highest % return');
-
-    drawPortfolioDonut(enriched, totalVal);
-
-    const listEl = document.getElementById('pfHoldingsList');
-    if (!listEl) return;
-    if (!enriched.length) {
-      listEl.innerHTML = `<div class="pf-empty-state">
-        <div class="pf-empty-ico">💼</div>
-        <div class="pf-empty-title">Your Private Portfolio Is Empty</div>
-        <div class="pf-empty-desc">Use the Quick Pick buttons or searchable Token Picker above to add BTC, ETH, SOL, or any of 2,000+ tokens. Everything stays 100% private in your browser.</div>
-      </div>`;
-      return;
-    }
-
-    const rowsHtml = enriched.map(h => {
-      const sym = (h.symbol || '').toUpperCase();
-      const col = coinColor(sym);
-      const abbr = safeEsc(sym.slice(0, 3));
-      const safeImg = safeHref(h.image);
-      const imgHtml = safeImg
-        ? `<img class="mkt-coin-img" src="${safeEsc(safeImg)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=mkt-coin-fb style=background:${col}22;color:var(--text);>${abbr}</span>'">`
-        : `<span class="mkt-coin-fb" style="background:${col}22;color:var(--text);">${abbr}</span>`;
-      const isLive = _mktLiveSyms.has(sym) || !!(window.LivePriceEngine?.prices?.[sym]);
-      const pCls = h.pnl >= 0 ? 'pos' : 'neg';
-      const pSign = h.pnl >= 0 ? '+' : '-';
-      const alloc = totalVal > 0 ? ((h.val / totalVal) * 100).toFixed(1) : '0.0';
-      return `<tr onclick="openMarketCoinChart('${safeJs(h.id)}','${safeJs(h.name)}','${safeJs(sym)}','${safeJs(safeImg)}',${h.liveP},0)">
-        <td>
-          <div class="mkt-coin-cell">${imgHtml}
-            <div>
-              <div class="mkt-coin-name">${safeEsc(h.name)} <span class="pf-alloc-chip">${alloc}%</span></div>
-              <div class="mkt-coin-sym">${safeEsc(sym)}</div>
-            </div>
-          </div>
-        </td>
-        <td class="num"><span class="mkt-row-live-dot${isLive ? ' on' : ''}"></span>$${fmtPrice(h.liveP)}</td>
-        <td class="num">
-          <div style="font-weight:700;color:var(--text);">$${fmtPrice(h.val)}</div>
-          <div style="font-size:.66rem;color:var(--text3);">${h.qty} ${safeEsc(sym)}</div>
-        </td>
-        <td class="num hide-sm">$${fmtPrice(h.avgPrice)}</td>
-        <td class="num">
-          <div class="${pCls}" style="font-weight:700;">${pSign}$${fmtPrice(Math.abs(h.pnl))}</div>
-          <span class="mkt-chg-pill ${pCls}" style="margin-top:2px;">${h.pnl >= 0 ? '+' : ''}${h.pnlPct.toFixed(1)}%</span>
-        </td>
-        <td class="num" onclick="event.stopPropagation()">
-          <div class="mkt-row-acts">
-            <button type="button" class="mkt-act-btn" onclick="openMarketCoinChart('${safeJs(h.id)}','${safeJs(h.name)}','${safeJs(sym)}','${safeJs(safeImg)}',${h.liveP},0)" title="Open live chart">📊</button>
-            <button type="button" class="mkt-act-btn" onclick="editPortfolioHolding('${safeJs(sym)}')" title="Edit quantity or avg cost">✏️</button>
-            <button type="button" class="mkt-act-btn" style="color:var(--red);" onclick="deletePortfolioHolding('${safeJs(sym)}')" title="Remove holding">✕</button>
-          </div>
-        </td>
-      </tr>`;
+  function renderHoldingsPane(poll=true) {
+    loadHoldings();ensureHoldingTimer();
+    if(poll)refreshHoldingQuotes();
+    window.LivePriceEngine?.subscribeBatch?.(_holdings.filter(h=>knownExchangeAsset(h.id,h.symbol)).map(h=>h.symbol));
+    const enriched=_holdings.map(h=>{
+      const quote=holdingQuote(h),price=quote?.price??null,cost=h.qty*h.avgPrice;
+      const val=price===null?null:h.qty*price,pnl=val===null?null:val-cost,pct=pnl===null||cost===0?null:pnl/cost*100;
+      return {...h,quote,price,val,cost,pnl,pnlPct:pct,key:assetIdentity(h.id,h.symbol)};
+    }).sort((a,b)=>(b.val??-1)-(a.val??-1));
+    const priced=enriched.filter(h=>h.val!==null&&Number.isFinite(h.val)),unpriced=enriched.length-priced.length;
+    const total=priced.reduce((n,h)=>n+h.val,0),cost=enriched.reduce((n,h)=>n+h.cost,0),pnl=total-cost;
+    const best=priced.filter(h=>h.pnlPct!==null).sort((a,b)=>b.pnlPct-a.pnlPct)[0];
+    const set=(id,val)=>{const node=document.getElementById(id);if(node)node.textContent=val;};
+    const money=n=>Number.isFinite(n)?'$'+fmtPrice(n):'—';
+    set('pfTotalVal',unpriced&&!priced.length?'—':money(total));
+    set('pfTotalSub',holdingReadError?'Holdings storage unreadable':unpriced?`${priced.length}/${enriched.length} valued · partial total`:'Verified recent quotes · '+priced.length+' valued');
+    set('pfTotalCost',money(cost));set('pfCostSub','Total recorded cost basis');
+    set('pfAllocCount',priced.length+' priced');set('pfHoldingsCountBadge',enriched.length+' assets');
+    set('pfTotalPnl',unpriced?'—':(pnl>=0?'+':'-')+money(Math.abs(pnl)));
+    document.getElementById('pfTotalPnl').className='mkt-kpi-v '+(unpriced?'':pnl>=0?'pos':'neg');
+    set('pfPnlSub',unpriced?'Incomplete: missing current quotes':cost>0?(pnl/cost*100).toFixed(2)+'% overall return':'No percentage basis');
+    set('pfBestAsset',best?`${best.symbol} ${best.pnlPct.toFixed(1)}%`:'—');
+    set('pfBestSub',best?'Among priced holdings':'No verified priced holdings');
+    drawPortfolioDonut(priced,total);
+    const list=document.getElementById('pfHoldingsList');if(!list)return;
+    if(holdingReadError){for(const id of ['pfTotalVal','pfTotalCost','pfAllocCount','pfHoldingsCountBadge','pfTotalPnl','pfBestAsset'])set(id,'—');set('pfPnlSub','Saved holdings unreadable');set('pfBestSub','Saved holdings unreadable');drawPortfolioDonut([],0);list.textContent='Saved holdings could not be read. Your data was not replaced; restore a valid backup before editing.';return;}
+    if(!enriched.length){list.innerHTML='<div class="pf-empty-state"><div class="pf-empty-ico">💼</div><div class="pf-empty-title">Your Private Portfolio Is Empty</div><div class="pf-empty-desc">Choose a token above to record a holding locally.</div></div>';return;}
+    const rows=enriched.map(h=>{
+      const label=h.quote?(h.quote.kind==='stream'?'Streaming':'Recent snapshot'):'Unavailable';
+      const col=h.pnl===null?'':h.pnl>=0?'pos':'neg',pnlText=h.pnl===null?'—':(h.pnl>=0?'+':'-')+money(Math.abs(h.pnl));
+      const icon=safeHref(h.image)?`<img class="mkt-coin-img" src="${safeEsc(safeHref(h.image))}" loading="lazy" alt="" onerror="this.style.display='none'">`:`<span class="mkt-coin-fb">${safeEsc(h.symbol.slice(0,3))}</span>`;
+      const alloc=h.val!==null&&total>0?`<span class="pf-alloc-chip" title="Share of priced holdings">${(h.val/total*100).toFixed(1)}%</span>`:'';
+      return `<tr data-holding-row="${safeEsc(h.key)}"><td><div class="mkt-coin-cell">${icon}<div><div class="mkt-coin-name">${safeEsc(h.name)} ${alloc}</div><div class="mkt-coin-sym">${safeEsc(h.symbol)} · ${safeEsc(h.id)}</div></div></div></td><td class="num">${money(h.price)}<div class="mkt-coin-sym">${label}</div></td><td class="num">${money(h.val)}<div class="mkt-coin-sym">${h.qty} ${safeEsc(h.symbol)}</div></td><td class="num hide-sm">${money(h.avgPrice)}</td><td class="num ${col}">${pnlText}<div class="mkt-coin-sym">${h.pnlPct===null?'—':h.pnlPct.toFixed(1)+'%'}</div></td><td class="num"><div class="mkt-row-acts"><button type="button" class="mkt-act-btn" data-holding-chart="${safeEsc(h.key)}" ${h.id.startsWith('manual:')?'disabled':''} title="Open chart">📊</button><button type="button" class="mkt-act-btn" data-holding-edit="${safeEsc(h.key)}" title="Edit holding">✏️</button><button type="button" class="mkt-act-btn" data-holding-delete="${safeEsc(h.key)}" title="Remove holding">✕</button></div></td></tr>`;
     }).join('');
-
-    listEl.innerHTML = `<table class="mkt-table pf-table">
-      <thead>
-        <tr>
-          <th>Asset</th>
-          <th class="num">Live Price</th>
-          <th class="num">Holdings</th>
-          <th class="num hide-sm">Avg Buy</th>
-          <th class="num">Unrealized P&amp;L</th>
-          <th class="num">Actions</th>
-        </tr>
-      </thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>`;
+    list.innerHTML='<table class="mkt-table pf-table"><thead><tr><th>Asset</th><th class="num">Price / status</th><th class="num">Holdings</th><th class="num hide-sm">Avg Buy</th><th class="num">Unrealized P&amp;L</th><th class="num">Actions</th></tr></thead><tbody>'+rows+'</tbody></table>';
+    list.querySelectorAll('[data-holding-row]').forEach(row=>row.onclick=event=>{if(event.target.closest('button'))return;const h=enriched.find(x=>x.key===row.dataset.holdingRow);if(h&&!h.id.startsWith('manual:'))openMarketCoinChart(h.id,h.name,h.symbol,h.image,h.price||0,0);});
+    list.querySelectorAll('[data-holding-chart]').forEach(btn=>btn.onclick=()=>{const h=enriched.find(x=>x.key===btn.dataset.holdingChart);if(h)openMarketCoinChart(h.id,h.name,h.symbol,h.image,h.price||0,0);});
+    list.querySelectorAll('[data-holding-edit]').forEach(btn=>btn.onclick=()=>editPortfolioHolding(btn.dataset.holdingEdit));
+    list.querySelectorAll('[data-holding-delete]').forEach(btn=>btn.onclick=()=>deletePortfolioHolding(btn.dataset.holdingDelete));
   }
 
   function drawPortfolioDonut(items, totalVal) {
@@ -1405,8 +1282,8 @@
       ctx.fillStyle = isLight ? '#475569' : '#7a9cc0';
       ctx.font = '700 12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('NO ASSETS', cx, cy + 4);
-      if (legend) legend.innerHTML = '<div style="text-align:center;font-size:.74rem;color:var(--text3);padding:4px 0;">Add holdings on the right to see your allocation mix</div>';
+      ctx.fillText('NO PRICES', cx, cy + 4);
+      if (legend) legend.innerHTML = '<div style="text-align:center;font-size:.74rem;color:var(--text3);padding:4px 0;">Verified quote values will appear here when available.</div>';
       return;
     }
 
@@ -1469,9 +1346,7 @@
     const cashAndMargins = cash + positions.reduce((sum, p) => sum + p.amountUSD, 0);
     const historyStart = cashAndMargins - history.reduce((sum, p) => sum + p.pnlUSD, 0);
     const totalReturnPct = ((totalEquity - 10000) / 10000) * 100;
-    const wins = history.filter(t => (t.pnlUSD || 0) > 0).length;
-    const losses = history.length - wins;
-    const winRate = history.length ? (wins / history.length) * 100 : 0;
+    const {wins,losses,flat,winRate} = paperOutcomeStats(history);
     const bestTrade = history.reduce((b, t) => (!b || (t.pnlPct || 0) > (b.pnlPct || 0)) ? t : b, null);
 
     const kpis = document.getElementById('pfPaperKpis');
@@ -1479,7 +1354,7 @@
       kpis.innerHTML = `
         <div class="mkt-kpi pf-kpi-accent"><span class="mkt-kpi-l">TOTAL SIM EQUITY</span><span class="mkt-kpi-v hl-cyan">$${fmtPrice(totalEquity)}</span><span class="pf-kpi-sub">Cash available: $${fmtPrice(cash)}${unpriced ? ' · ' + unpriced + ' position(s) valued at entry, no fresh price' : ''}</span></div>
         <div class="mkt-kpi"><span class="mkt-kpi-l">ALL-TIME RETURN</span><span class="mkt-kpi-v ${totalReturnPct >= 0 ? 'pos' : 'neg'}">${totalReturnPct >= 0 ? '+' : ''}${totalReturnPct.toFixed(2)}%</span><span class="pf-kpi-sub">vs $10,000 starting capital</span></div>
-        <div class="mkt-kpi"><span class="mkt-kpi-l">WIN RATE</span><span class="mkt-kpi-v">${winRate.toFixed(0)}%</span><span class="pf-kpi-sub">${wins}W · ${losses}L (${history.length} closed)</span></div>
+        <div class="mkt-kpi"><span class="mkt-kpi-l">WIN RATE</span><span class="mkt-kpi-v">${winRate.toFixed(0)}%</span><span class="pf-kpi-sub">${wins}W · ${losses}L · ${flat} flat (${history.length} closed)</span></div>
         <div class="mkt-kpi"><span class="mkt-kpi-l">BEST CLOSED TRADE</span><span class="mkt-kpi-v ${!bestTrade || bestTrade.pnlPct >= 0 ? 'pos' : 'neg'}">${bestTrade ? `${safeEsc(bestTrade.symbol)} ${bestTrade.pnlPct >= 0 ? '+' : ''}${bestTrade.pnlPct.toFixed(1)}%` : '—'}</span><span class="pf-kpi-sub">${bestTrade ? `${bestTrade.pnlUSD >= 0 ? '+' : '-'}$${fmtPrice(Math.abs(bestTrade.pnlUSD || 0))} realized` : 'No closed trades yet'}</span></div>`;
     }
 
@@ -2934,58 +2809,89 @@
     document.getElementById('smImportFile')?.click();
   }
 
-  function handleImportDataFile(input) {
-    const file = input?.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const parsed = JSON.parse(String(reader.result || '{}'));
-        if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
-
-        // An exported empty object means no practice wallet was saved.
-        const paper = parsed.paperTrading;
-        if (paper && typeof paper === 'object' && Object.keys(paper).length) {
-          if (typeof restorePaperBackup !== 'function' || !await restorePaperBackup(paper)) {
-            notify('Import Failed', 'The practice wallet was not saved. Your old practice trades were not replaced.', 'warn', 3700);
-            return;
-          }
-        }
-        // Restore main app state
-        const base = { ...parsed };
-        delete base.paperTrading;
-        delete base.holdings;
-        delete base.dailyChallenge;
-        delete base.exportedAt;
-        if (base.wl || base.watchlists || base.coin || base.alerts || base.drawingsByCoin) {
-          localStorage.setItem('tt_v1', JSON.stringify(base));
-        }
-        if (Array.isArray(parsed.holdings)) {
-          localStorage.setItem(HOLDINGS_KEY, JSON.stringify(parsed.holdings));
-        }
-        if (parsed.dailyChallenge && typeof parsed.dailyChallenge === 'object') {
-          localStorage.setItem(DAILY_KEY, JSON.stringify(parsed.dailyChallenge));
-        }
-
-        // Reload live UI cleanly
-        if (typeof loadState === 'function') loadState();
-        if (typeof initPaperTrading === 'function') initPaperTrading();
-        renderWLTabs();
-        if (typeof renderWL === 'function') renderWL({});
-        if (typeof renderAlerts === 'function') renderAlerts();
-        if (typeof renderChart === 'function') renderChart();
-        renderPortfolioWorkspace();
-        if (typeof openSettings === 'function' && !document.getElementById('settingsModal')?.classList.contains('hide')) {
-          openSettings();
-        }
-        notify('📂 Backup Restored!', 'Watchlists, holdings, paper trades, alerts & drawings restored.', 'success', 3800);
-      } catch (err) {
-        notify('Import Failed', 'Please select a valid Token-Tokens JSON backup file.', 'warn', 3200);
-      } finally {
-        input.value = '';
-      }
+  function validateImportedState(base) {
+    if(!base||typeof base!=='object'||Array.isArray(base))throw Error('Invalid workspace backup.');
+    const out={};
+    const coin=c=>{if(!c||typeof c.id!=='string'||!c.id||c.id.length>160||typeof c.symbol!=='string'||!c.symbol||c.symbol.length>40||typeof c.name!=='string'||c.name.length>300)throw Error('Invalid asset in backup.');return {id:c.id,symbol:c.symbol,name:c.name,image:safeHref(c.image)};};
+    const coins=list=>{if(!Array.isArray(list)||list.length>2000)throw Error('Invalid watchlist.');return list.map(coin);};
+    if(Object.hasOwn(base,'wl'))out.wl=coins(base.wl);
+    if(Object.hasOwn(base,'watchlists')){
+      if(!base.watchlists||typeof base.watchlists!=='object'||Array.isArray(base.watchlists)||Object.keys(base.watchlists).length>200)throw Error('Invalid watchlists.');
+      out.watchlists=Object.fromEntries(Object.entries(base.watchlists).map(([k,v])=>{if(!k||k.length>100)throw Error('Invalid watchlist name.');return [k,coins(v)];}));
+    }
+    if(Object.hasOwn(base,'activeWlName')){if(typeof base.activeWlName!=='string')throw Error('Invalid active watchlist.');out.activeWlName=base.activeWlName;}
+    if(Object.hasOwn(base,'coin'))out.coin=coin(base.coin);
+    if(Object.hasOwn(base,'tf')){if(!['1','7','30','90','365','1825','max'].includes(String(base.tf)))throw Error('Invalid chart timeframe.');out.tf=String(base.tf);}
+    if(Object.hasOwn(base,'ct')){if(!['line','candle'].includes(base.ct))throw Error('Invalid chart style.');out.ct=base.ct;}
+    if(Object.hasOwn(base,'inds')){if(!Array.isArray(base.inds)||base.inds.some(i=>!['ma','ema','bb','vwap','rsi','macd'].includes(i)))throw Error('Invalid chart indicators.');out.inds=base.inds;}
+    if(typeof base.showPatterns==='boolean')out.showPatterns=base.showPatterns;
+    if(['dark','light'].includes(base.theme))out.theme=base.theme;
+    if(typeof base.drawColor==='string'&&/^#[0-9a-f]{6}$/i.test(base.drawColor))out.drawColor=base.drawColor;
+    if(Object.hasOwn(base,'alerts')){
+      if(!Array.isArray(base.alerts)||base.alerts.length>5000||base.alerts.some(a=>!a||!Number.isSafeInteger(a.id)||typeof a.coinId!=='string'||!a.coinId||typeof a.symbol!=='string'||!['above','below'].includes(a.dir)||!Number.isFinite(a.price)||a.price<=0))throw Error('Invalid price alerts.');
+      out.alerts=base.alerts.map(a=>({...a,active:!!a.active,triggered:!!a.triggered}));
+    }
+    const drawings=list=>{
+      if(!Array.isArray(list)||list.length>20000)throw Error('Invalid drawings.');
+      const point=p=>p&&Number.isFinite(p.gi)&&Number.isFinite(p.price);
+      if(list.some(d=>!d||!['line','hline','ray','rect','fib','note'].includes(d.type)||!point(d.p1)||(d.type!=='hline'&&d.type!=='note'&&!point(d.p2))||typeof d.color!=='string'||!/^#[0-9a-f]{6}$/i.test(d.color)||(d.type==='note'&&typeof d.text!=='string')))throw Error('Invalid drawing record.');
+      return list;
     };
-    reader.readAsText(file);
+    if(Object.hasOwn(base,'drawings'))out.drawings=drawings(base.drawings);
+    if(Object.hasOwn(base,'drawingsByCoin')){
+      if(!base.drawingsByCoin||typeof base.drawingsByCoin!=='object'||Array.isArray(base.drawingsByCoin))throw Error('Invalid drawing folders.');
+      out.drawingsByCoin=Object.fromEntries(Object.entries(base.drawingsByCoin).map(([k,v])=>[k,drawings(v)]));
+    }
+    return out;
+  }
+  async function handleImportDataFile(input) {
+    const file=input?.files?.[0];if(!file)return;
+    try{
+      if(file.size>10*1024*1024)throw Error('Backup exceeds the 10 MB safety limit.');
+      const parsed=JSON.parse(await file.text());
+      if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('Invalid backup.');
+      const base=validateImportedState(parsed), entries=[];
+      // Validate every included section before touching existing storage.
+      if(Object.hasOwn(parsed,'holdings'))entries.push([HOLDINGS_KEY,JSON.stringify(validateHoldings(parsed.holdings))]);
+      if(Object.hasOwn(parsed,'savedChartViews'))entries.push([TTChartViews.key,JSON.stringify(TTChartViews.validateBackup(parsed.savedChartViews))]);
+      if(Object.hasOwn(parsed,'dailyChallenge')){
+        const d=parsed.dailyChallenge;if(!d||typeof d!=='object'||Array.isArray(d)||('history'in d&&(!d.history||typeof d.history!=='object'||Array.isArray(d.history))))throw Error('Invalid daily challenge data.');
+        entries.push([DAILY_KEY,JSON.stringify(d)]);
+      }
+      if(Object.hasOwn(parsed,'paperTrading')){
+        if(!parsed.paperTrading||typeof parsed.paperTrading!=='object'||Array.isArray(parsed.paperTrading))throw Error('Invalid practice wallet.');
+        if(Object.keys(parsed.paperTrading).length){
+          const wallet=readPaperWallet(JSON.stringify(parsed.paperTrading));
+          if(wallet.positions.length>3||wallet.history.length>10000)throw Error('Invalid practice ledger size.');
+          entries.push([PAPER_WALLET_KEY,JSON.stringify({...wallet,position:wallet.positions[0]||null})]);
+        }
+      }
+      if(!Object.keys(base).length&&!entries.length)throw Error('No recognized backup sections.');
+      if(!confirm('Restore the included Token-Tokens data? This replaces those saved sections on this device. Sections absent from an older backup stay unchanged.'))return;
+      await ttStateQueue;
+      await ttWithLocks([LS_KEY,HOLDINGS_KEY,TTChartViews.key,PAPER_WALLET_KEY,DAILY_KEY],()=>{
+        const writes=[];
+        if(Object.keys(base).length){
+          const raw=localStorage.getItem(LS_KEY);
+          let previous;
+          try{previous=raw?ttCanonicalState(JSON.parse(raw)):ttStateSnapshot();}catch{previous=ttStateSnapshot();}
+          const next={...previous,...base};
+          if(base.wl&&!base.watchlists){next.watchlists=ttMap(previous.watchlists);next.activeWlName=base.activeWlName||'Main';next.watchlists[next.activeWlName]=base.wl;}
+          if(base.drawings&&!base.drawingsByCoin){next.drawingsByCoin=ttMap(previous.drawingsByCoin);next.drawingsByCoin[(base.coin||previous.coin)?.id||'bitcoin']=base.drawings;}
+          writes.push([LS_KEY,JSON.stringify(ttCanonicalState(next))]);
+        }
+        // Write the paper wallet last: no partial wallet replacement when another section fails.
+        writes.push(...entries.filter(([k])=>k!==PAPER_WALLET_KEY),...entries.filter(([k])=>k===PAPER_WALLET_KEY));
+        ttWriteBundle(writes);
+        ++ttStateGeneration;
+      });
+      if(Object.keys(base).length)loadState();
+      refreshPaperWallet();initPaperTrading();renderWLTabs();renderWL({});renderAlerts();renderPortfolioWorkspace();
+      if(Object.keys(base).length&&ST.coin?.id)await selectCoin(ST.coin.id,ST.coin.name,ST.coin.symbol,ST.coin.image);
+      if(!document.getElementById('settingsModal')?.classList.contains('hide'))openSettings();
+      notify('Backup restored','All included sections were saved.','success',3500);
+    }catch(error){notify('Import failed',error?.message||'The backup could not be read.','warn',4500);}
+    finally{input.value='';}
   }
 
   /* ══════════════════ BOOTSTRAP ══════════════════ */

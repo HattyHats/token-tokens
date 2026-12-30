@@ -266,7 +266,7 @@
 </header>
 
 <!-- CHART TAB -->
-<div id="chartTab">
+<div id="chartTab" class="tt-mobile-compact">
 <div class="layout">
   <aside class="sidebar" id="leftSidebar">
     <div class="sb-top">
@@ -351,6 +351,8 @@
           <button type="button" id="beginnerChartToggle" class="ct beginner-chart-button"
             aria-controls="beginnerChartContent" aria-expanded="false" onclick="setBeginnerChart()">Beginner view</button>
           <button type="button" class="ct tt-views-open" id="chartViewsBtn" aria-label="Saved chart views" aria-haspopup="dialog">Views</button>
+          <button type="button" class="ct" id="mobileIndicatorsBtn" aria-controls="mobileIndicatorPanel" aria-expanded="false">Indicators ▾</button>
+          <button type="button" class="ct" id="mobileChartToolsToggle" aria-expanded="false" aria-label="Show more chart tools and details">More ▾</button>
           <button type="button" class="ct beginner-chart-fit" onclick="resetChartZoom()">Fit chart</button>
           <button class="ct" id="patternBtn" onclick="togglePatternScanner()" title="Toggle AI Chart Pattern Scanner">🎯 Patterns</button>
           <div class="compare-wrap" id="compareWrap">
@@ -389,6 +391,15 @@
         </div>
       </div>
     </div>
+
+    <section id="mobileIndicatorPanel" aria-label="Chart indicators" hidden>
+      <button type="button" class="ct" data-mobile-indicator="ma" aria-pressed="false">MA(20)</button>
+      <button type="button" class="ct" data-mobile-indicator="ema" aria-pressed="false">EMA(50)</button>
+      <button type="button" class="ct" data-mobile-indicator="bb" aria-pressed="false">Bollinger</button>
+      <button type="button" class="ct" data-mobile-indicator="vwap" aria-pressed="false">VWAP</button>
+      <button type="button" class="ct" data-mobile-indicator="rsi" aria-pressed="false">RSI(14)</button>
+      <button type="button" class="ct" data-mobile-indicator="macd" aria-pressed="false">MACD</button>
+    </section>
 
     <section class="beginner-chart-controls" id="beginnerChartContent" aria-label="Beginner chart help" hidden>
         <span id="beginnerChartData" role="status"></span>
@@ -796,7 +807,7 @@
       <div class="mkt-hero-left">
         <div class="mkt-title-row">
           <h1 class="v10-title">💼 PORTFOLIO &amp; PAPER TRADING</h1>
-          <span class="pf-priv-pill">🔒 100% Private · Stored Locally</span>
+          <span class="pf-priv-pill">🔒 Holdings stored locally</span>
         </div>
         <p class="v10-sub">Track your real holdings with live streaming valuations, or sharpen your edge with $10,000 simulated paper trading.</p>
       </div>
@@ -869,7 +880,7 @@
               <label for="pfCoinIn">Select Token <span class="pf-live-hint" id="pfSelectedLiveHint"></span></label>
               <div class="pf-picker-wrap" id="pfPickerWrap">
                 <span class="pf-picker-ico" id="pfPickerIco">🔍</span>
-                <input id="pfCoinIn" type="text" placeholder="Search any token by name or symbol (e.g. Bitcoin, SOL, SNEK…)" required autocomplete="off" onfocus="openPfTokenDropdown()" oninput="onPfTokenInput(this.value)" onkeydown="handlePfTokenKey(event)">
+                <input id="pfCoinIn" type="text" placeholder="Search available tokens by name, symbol or ID…" required autocomplete="off" onfocus="openPfTokenDropdown()" oninput="onPfTokenInput(this.value)" onkeydown="handlePfTokenKey(event)">
                 <button type="button" class="pf-picker-clr" id="pfCoinClearBtn" onclick="clearPfTokenInput()" title="Clear token" style="display:none;">✕</button>
                 <div class="pf-token-drop" id="pfTokenDrop" role="listbox"></div>
               </div>
@@ -885,7 +896,7 @@
                   <label for="pfAvgIn">Avg Buy Price ($)</label>
                   <button type="button" class="pf-use-live-btn" id="pfUseLiveBtn" onclick="useLivePriceForHolding()" title="Fill with current live price">Use Live</button>
                 </div>
-                <input id="pfAvgIn" type="number" step="any" min="0" placeholder="Leave blank for live price" oninput="updatePfFormPreview()">
+                <input id="pfAvgIn" type="number" step="any" min="0" placeholder="Enter avg cost or Use Live" oninput="updatePfFormPreview()">
               </div>
             </div>
 
@@ -896,7 +907,7 @@
             </div>
             <div class="pf-form-footnotes">
               <span>🔒 Browser-only storage</span>
-              <span>📡 Live WebSocket pricing</span>
+              <span>📡 Verified market quotes</span>
               <span>✏️ Click any row’s pencil to edit</span>
             </div>
           </form>
@@ -1623,7 +1634,7 @@
 <!-- PAPER TRADE REVIEW: no simulated balance changes from opening this dialog -->
 <dialog id="paperReviewDialog" class="paper-review-dialog" aria-labelledby="paperReviewTitle" aria-describedby="paperReviewDisclaimer">
   <div class="paper-review-kicker">SIMULATION ONLY</div>
-  <h2 id="paperReviewTitle">Review paper trade</h2>
+  <h2 id="paperReviewTitle">Practice trade planner</h2>
   <p id="paperReviewDisclaimer">No real money or crypto is used. This only changes your virtual wallet after you confirm.</p>
   <dl class="paper-review-details">
     <dt>Coin and side</dt><dd id="paperReviewSide"></dd>
@@ -1633,6 +1644,16 @@
     <dt>Units</dt><dd id="paperReviewUnits"></dd>
     <dt>Trade settings</dt><dd id="paperReviewTargets"></dd>
   </dl>
+  <section id="paperPlanRisk" class="paper-plan-risk" aria-label="Virtual trade risk and reward">
+    <h3>Understand the virtual risk</h3>
+    <dl class="paper-review-details">
+      <dt>Maximum simulated loss</dt><dd id="paperPlanMaxLoss"></dd>
+      <dt>At your stop (estimate)</dt><dd id="paperPlanStop"></dd>
+      <dt>At your target (estimate)</dt><dd id="paperPlanTarget"></dd>
+      <dt>Reward to risk</dt><dd id="paperPlanRatio"></dd>
+    </dl>
+    <p>Targets are practice estimates, not guaranteed exit prices. Actual simulated exits use fresh quotes and may pass a stop. No target is recommended; the full virtual margin may be lost.</p>
+  </section>
   <p class="paper-review-note">The price shown here is the price used if you confirm. If it expires or moves 0.5% or more, review a new quote first.</p>
   <p id="paperReviewStatus" class="paper-review-status" role="status" aria-live="polite"></p>
   <div class="paper-review-actions">

@@ -22,6 +22,10 @@ Paper orders are simulations. Review the coin, amount, quote age and estimated u
 
 **Explain this candle** summarizes a chart bar using its displayed history and source. **Saved views** stores the coin, timeframe, style, indicators, and Beginner choice in your browser, separately from watchlists. **Portfolio → Paper** contains the Practice Journal for notes on open and closed simulated trades.
 
+On phones, the chart keeps the core controls visible and **More** expands the complete toolbar. In Full dashboard on portrait phones, **Indicators** directly opens all six switches without having to scroll below the chart. Beginner view remains uncluttered. The **Practice trade planner** shows the maximum virtual amount at risk, estimated target gain, estimated stop loss and reward-to-risk if both targets are set; stop levels are not guaranteed.
+
+Holdings and watchlists distinguish exact token IDs, even if two tokens share a symbol. Holdings without a verified recent quote show unavailable, and incomplete totals are labelled. Export/import includes saved chart views alongside the other local data. Older backups retain sections they do not contain.
+
 Price alerts check fresh, exact-asset quotes while Token-Tokens is open. They are not server-side notifications. Time Machine uses UTC dates and states the history and valuation coverage; the numbers are educational scenarios, not forecasts.
 
 

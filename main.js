@@ -1473,7 +1473,7 @@ window.DRW = DRW;
 
 function syncDrawingsForCoin(coinId){
   const key = coinId || (ST.coin && ST.coin.id) || 'bitcoin';
-  if(!DRW.byCoin || typeof DRW.byCoin !== 'object') DRW.byCoin = {};
+  DRW.byCoin=Object.assign(Object.create(null),DRW.byCoin||{});
   if(!Array.isArray(DRW.byCoin[key])) DRW.byCoin[key] = [];
   DRW.drawings = DRW.byCoin[key];
   DRW.pending = null;
@@ -1725,7 +1725,7 @@ const CIRCULATING_SUPPLIES = {
 
 function getCoinSupply(sym, id) {
   const s = (sym || '').toUpperCase();
-  if (CIRCULATING_SUPPLIES[s]) return CIRCULATING_SUPPLIES[s];
+  if (knownExchangeAsset(id,s) && CIRCULATING_SUPPLIES[s]) return CIRCULATING_SUPPLIES[s];
   if (typeof CC_SYM !== 'undefined') {
     const byId = Object.keys(CC_SYM).find(k => k === id || k.toLowerCase() === (id||'').toLowerCase());
     if (byId && CC_SYM[byId] && CIRCULATING_SUPPLIES[CC_SYM[byId].toUpperCase()]) {
@@ -1749,10 +1749,10 @@ function getCoinMcap(c) {
   
   // 2. Circulating supply * price
   let p = c.price || 0;
-  if (!p && typeof LivePriceEngine !== 'undefined' && LivePriceEngine.prices && LivePriceEngine.prices[sym]) {
+  if (!p && knownExchangeAsset(id,sym) && typeof LivePriceEngine !== 'undefined' && LivePriceEngine.prices && LivePriceEngine.prices[sym]) {
     p = LivePriceEngine.prices[sym];
   }
-  if (!p && typeof ST !== 'undefined' && ST.coin && (ST.coin.symbol || '').toUpperCase() === sym) {
+  if (!p && typeof ST !== 'undefined' && ST.coin && assetIdentity(ST.coin.id,ST.coin.symbol) === assetIdentity(id,sym)) {
     p = ST.coin.price || 0;
   }
   if (p > 0) {
@@ -1808,9 +1808,22 @@ function knownExchangeAsset(id, symbol){
     || Object.keys(CC_SYM).some(coinId=>CC_SYM[coinId]===sym && key===sym.toLowerCase()+'-'+coinId);
 }
 
+function assetIdentity(id,symbol) {
+  const key=String(id||'').trim().toLowerCase(), sym=String(symbol||'').toUpperCase();
+  if (!key) return '';
+  if(knownExchangeAsset(key,sym)){
+    const prefix=sym.toLowerCase()+'-';
+    if(key.startsWith(prefix)&&Object.hasOwn(CC_SYM,key.slice(prefix.length))&&CC_SYM[key.slice(prefix.length)]===sym) return key.slice(prefix.length);
+  }
+  return key;
+}
+function exactAssetQuote(id,symbol) {
+  const key=assetIdentity(id,symbol);
+  return getFreshPaperQuote(key)||getFreshPaperQuote(id)||null;
+}
 function displayTickMatches(coin, symbol, meta){
   if(!coin || String(coin.symbol||'').toUpperCase()!==symbol) return false;
-  return meta?.id ? coin.id===meta.id : knownExchangeAsset(coin.id,symbol);
+  return meta?.id ? assetIdentity(coin.id,coin.symbol)===assetIdentity(meta.id,symbol) : knownExchangeAsset(coin.id,symbol);
 }
 
 const LivePriceEngine = {
@@ -2242,7 +2255,7 @@ const LivePriceEngine = {
 
     // 3b. Stream live price ticks directly into Markets Explorer rows
     if(acrossSymbol && typeof window.onLiveMarketTick === 'function'){
-      window.onLiveMarketTick(s, price, stableOpen24h, vol24h);
+      window.onLiveMarketTick(s, price, stableOpen24h, vol24h, feedQuote);
     }
 
     // 3b. Check price alerts in real time on live ticks
@@ -3241,10 +3254,8 @@ const FallbackMarketEngine = {
     const s = (sym || '').toUpperCase();
     const tickers = this._tickers;
     if (!tickers || !Array.isArray(tickers)) return 0;
-    let found = tickers.find(t => (t.symbol || '').toUpperCase() === s);
-    if (!found && id) {
-      found = tickers.find(t => t.id === id || t.id.includes(id));
-    }
+    const key=assetIdentity(id,s);
+    const found=key ? tickers.find(t=>assetIdentity(t.id,t.symbol)===key) : null;
     return found?.quotes?.USD?.market_cap || 0;
   },
 
@@ -3454,7 +3465,7 @@ async function doSearch(q){
       const sym = (c.symbol || '').toLowerCase();
       const nm = (c.name || '').toLowerCase();
       return (sym.includes(qlo) || nm.includes(qlo)) &&
-             arr.findIndex(x => (x.symbol||'').toLowerCase() === sym) === idx;
+             arr.findIndex(x=>assetIdentity(x.id,x.symbol)===assetIdentity(c.id,c.symbol))===idx;
     });
 
     // 2. Fetch matches from FallbackMarketEngine (2,000 top ranked tokens)
@@ -3489,8 +3500,9 @@ async function doSearch(q){
 
     for (const c of localMatches) {
       const sym = (c.symbol || '').toUpperCase();
-      if (!seen.has(sym)) {
-        seen.add(sym);
+      const key=assetIdentity(c.id,sym);
+      if (key&&!seen.has(key)) {
+        seen.add(key);
         combined.push({
           id: c.id,
           name: c.name || sym,
@@ -3502,8 +3514,9 @@ async function doSearch(q){
 
     for (const c of fbMatches) {
       const sym = (c.symbol || '').toUpperCase();
-      if (!seen.has(sym)) {
-        seen.add(sym);
+      const key=assetIdentity(c.id,sym);
+      if (key&&!seen.has(key)) {
+        seen.add(key);
         combined.push({
           id: c.id,
           name: c.name || sym,
@@ -3515,8 +3528,9 @@ async function doSearch(q){
 
     for (const c of remoteCoins) {
       const sym = (c.symbol || '').toUpperCase();
-      if (!seen.has(sym)) {
-        seen.add(sym);
+      const key=assetIdentity(c.id,sym);
+      if (key&&!seen.has(key)) {
+        seen.add(key);
         combined.push({
           id: c.id,
           name: c.name || sym,
@@ -3539,33 +3553,22 @@ async function doSearch(q){
     }
 
     // Fetch prices for sorted tokens
-    const priceMap = {};
-    (ST.wl || []).forEach(w => {
-      if (w.price) priceMap[w.id] = { price: w.price, change: w.change };
-      if (w.price && w.symbol) priceMap[w.symbol.toUpperCase()] = { price: w.price, change: w.change };
-    });
-    if (window.LivePriceEngine && window.LivePriceEngine.prices) {
-      Object.entries(window.LivePriceEngine.prices).forEach(([s, p]) => {
-        if (!priceMap[s] && p > 0) priceMap[s] = { price: p, change: null };
-      });
-    }
-
-    // Fill prices from FallbackMarketEngine matches
-    for (const c of sorted) {
-      if (!priceMap[c.id] && !priceMap[c.symbol]) {
-        const fp = fbMatches.find(x => x.symbol === c.symbol);
-        if (fp && fp.price > 0) {
-          priceMap[c.symbol] = { price: fp.price, change: fp.change };
-          priceMap[c.id] = { price: fp.price, change: fp.change };
-        }
+    const priceMap = Object.create(null);
+    (ST.wl||[]).forEach(w=>{if(w.price>0)priceMap[assetIdentity(w.id,w.symbol)]={price:w.price,change:w.change};});
+    for(const c of sorted){
+      const key=assetIdentity(c.id,c.symbol),quote=exactAssetQuote(c.id,c.symbol);
+      if(quote)priceMap[key]={price:quote.price,change:null};
+      else if(!priceMap[key]){
+        const fp=fbMatches.find(x=>assetIdentity(x.id,x.symbol)===key);
+        if(fp?.price>0)priceMap[key]={price:fp.price,change:fp.change};
       }
     }
 
     // If still missing prices and not in CG cooldown, try CoinGecko Simple Price
-    const needPriceIds = sorted.filter(c => !priceMap[c.id] && !priceMap[c.symbol]).map(c => c.id).slice(0, 10);
+    const needPriceIds = sorted.filter(c=>!priceMap[assetIdentity(c.id,c.symbol)]).map(c=>assetIdentity(c.id,c.symbol)).slice(0, 10);
     if (needPriceIds.length > 0 && Date.now() > _cgCooldownUntil) {
       try {
-        const pRes = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${needPriceIds.join(',')}&vs_currencies=usd&include_24hr_change=true`, {
+        const pRes = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(needPriceIds.join(','))}&vs_currencies=usd&include_24hr_change=true`, {
           headers: { 'Accept': 'application/json' }
         });
         if (pRes.status === 429) {
@@ -3573,38 +3576,38 @@ async function doSearch(q){
         } else if (pRes.ok) {
           const pJson = await pRes.json();
           for (const [k, v] of Object.entries(pJson)) {
-            priceMap[k] = { price: v.usd, change: v.usd_24h_change };
+            if(needPriceIds.includes(k)&&Number.isFinite(v.usd)&&v.usd>0)priceMap[k]={price:v.usd,change:Number.isFinite(v.usd_24h_change)?v.usd_24h_change:null};
           }
         }
       } catch(pe) {}
     }
 
     // For any remaining missing prices, check FallbackMarketEngine.getPrice
-    const stillNeed = sorted.filter(c => !priceMap[c.id] && !priceMap[c.symbol]);
+    const stillNeed = sorted.filter(c=>!priceMap[assetIdentity(c.id,c.symbol)]);
     if (stillNeed.length > 0) {
       await Promise.allSettled(stillNeed.map(async c => {
         try {
           const pr = await FallbackMarketEngine.getPrice(c.symbol, c.id);
           if (pr && pr.price > 0) {
-            priceMap[c.symbol] = { price: pr.price, change: pr.change };
-            priceMap[c.id] = { price: pr.price, change: pr.change };
+            priceMap[assetIdentity(c.id,c.symbol)]={price:pr.price,change:pr.change};
           }
         } catch(e) {}
       }));
     }
 
-    const inWL = new Set((ST.wl || []).map(c => (c.symbol || '').toUpperCase()));
+    const inWL = new Set((ST.wl||[]).map(c=>assetIdentity(c.id,c.symbol)));
+    if(document.getElementById('sbIn')?.value.trim()!==q)return;
 
     dd.innerHTML = `<div class="sd-hdr"><span>${sorted.length} results</span><span>Click to view chart</span></div>` +
       sorted.map(c => {
         const sym = c.symbol || '';
-        const d = priceMap[c.id] || priceMap[sym] || {};
-        const inW = inWL.has(sym);
+        const key=assetIdentity(c.id,sym),d=priceMap[key]||{};
+        const inW=inWL.has(key);
         const col = rc(sym);
         const abbr = escHtml(sym.substring(0, 3));
         const safeThumb = safeUrl(c.thumb);
         const img = safeThumb
-          ? `<img class="sd-img" src="${escHtml(safeThumb)}" alt="" onerror="this.outerHTML='<div class=sd-fb style=background:${col}22;color:var(--text);>${abbr}</div>'">`
+          ? `<img class="sd-img" src="${escHtml(safeThumb)}" alt="" onerror="this.outerHTML='<div class=sd-fb style=background:${col}22;color:var(--text);>◈</div>'">`
           : `<div class="sd-fb" style="background:${col}22;color:var(--text);">${abbr}</div>`;
         const price = d.price;
         const change = d.change;
@@ -3616,7 +3619,7 @@ async function doSearch(q){
             ${img}
             <div class="sd-info">
               <div class="sd-name">${escHtml(safeName)}</div>
-              <div class="sd-sym">${escHtml(sym)}</div>
+              <div class="sd-sym">${escHtml(sym)} · ${escHtml(c.id)}</div>
             </div>
             <div class="sd-right">
               ${price ? `<span class="sd-price">$${fP(price)}</span>` : ''}
@@ -3648,8 +3651,8 @@ function clearSearch(){
 
 async function sbAddWL(id,name,sym,img,btn){
   btn.textContent='…';btn.disabled=true;
-  await addToWL(id,name,sym,img);
-  btn.textContent='✓ Added';btn.className='sd-add done';btn.disabled=false;
+  const ok=await addToWL(id,name,sym,img);
+  btn.textContent=ok?'✓ Added':'+ WL';btn.className=ok?'sd-add done':'sd-add';btn.disabled=false;
 }
 
 /* ══════════════════ COIN SELECT & WATCHLIST ══════════════════ */
@@ -3733,11 +3736,11 @@ async function selectCoin(id, name, sym, img, knownPrice, knownMcap){
 }
 
 async function addToWL(id, name, sym, img){
-  if(ST.wl.find(c=>c.id===id)){ await selectCoin(id,name,sym,img); return; }
+  if(ST.wl.find(c=>assetIdentity(c.id,c.symbol)===assetIdentity(id,sym))){ await selectCoin(id,name,sym,img); return true; }
   const ccSym = CC_SYM[id] || (sym||id).toUpperCase().split('-')[0];
-  ST.wl.push({id, name: name || id, symbol:ccSym, image:img||'', price:0, change:null, mcap:0, vol:0});
-  renderWL({});
-  saveState();
+  const row={id,name:name||id,symbol:ccSym,image:img||'',price:0,change:null,mcap:0,vol:0};
+  ST.wl.push(row);renderWL({});
+  if(!await saveState()){ST.wl=ST.wl.filter(c=>c!==row);renderWL({});return false;}
   // Fetch live price for the new coin and update
   try{
     const p = await fetchCCPrice(ccSym, id);
@@ -3748,6 +3751,7 @@ async function addToWL(id, name, sym, img){
     }
     renderWL({});
   }catch(e){}
+  return true;
 }
 
 function removeFromWL(id,e){
@@ -3776,7 +3780,7 @@ function renderWL(prev){
     const fl=prev&&prev[c.id]&&c.price>0?(c.price>prev[c.id]?' flash-up':c.price<prev[c.id]?' flash-down':''):'';
     const abbr=escHtml((c.symbol||'?').substring(0,3));
     const safeImg=safeUrl(c.image);
-    const img=safeImg?`<img class="cc-img" src="${escHtml(safeImg)}" alt="" onerror="this.outerHTML='<div class=cc-fb style=background:${col}22;color:var(--text);>${abbr}</div>'">`:`<div class="cc-fb" style="background:${col}22;color:var(--text);">${abbr}</div>`;
+    const img=safeImg?`<img class="cc-img" src="${escHtml(safeImg)}" alt="" onerror="this.outerHTML='<div class=cc-fb style=background:${col}22;color:var(--text);>◈</div>'">`:`<div class="cc-fb" style="background:${col}22;color:var(--text);">${abbr}</div>`;
     return`<div class="cc${on}${fl}" data-sym="${escHtml((c.symbol||'').toUpperCase())}" data-coin-id="${escHtml(c.id)}" onclick="selectCoinByIdx(${i})">
       <button type="button" class="cc-open"${on ? ' aria-current="true"' : ''} onclick="event.stopPropagation();selectCoinByIdx(${i})">${img}
       <span class="cc-info"><span class="cc-name">${escHtml(c.name||c.symbol||'')}</span><span class="cc-sym">${escHtml(c.symbol||'')}/USD</span></span>
@@ -4309,15 +4313,15 @@ async function cgFetch(path, ttl=60000, signal=null) {
 }
 
 function renderModal(){
-  const inWL=new Set(ST.wl.map(c=>c.id));
+  const inWL=new Set(ST.wl.map(c=>assetIdentity(c.id,c.symbol)));
   document.getElementById('tGrid').innerHTML=ST.mb.data.map(c=>{
-    const inW=inWL.has(c.id);
+    const inW=inWL.has(assetIdentity(c.id,c.symbol));
     const sym=c.symbol||'';
     const col=rc(sym);
     const abbr=escHtml((sym||'?').substring(0,3));
     const safeImg=safeUrl(c.image);
     const img=safeImg
-      ?`<img class="tc-img" src="${escHtml(safeImg)}" alt="" onerror="this.outerHTML='<div class=tc-fb style=background:${col}22;color:var(--text);>${abbr}</div>'">`
+      ?`<img class="tc-img" src="${escHtml(safeImg)}" alt="" onerror="this.outerHTML='<div class=tc-fb style=background:${col}22;color:var(--text);>◈</div>'">`
       :`<div class="tc-fb" style="background:${col}22;color:var(--text);">${abbr}</div>`;
     const ch=c.change;
     const chStr=ch!=null?`<span class="tc-ch ${ch>=0?'pos':'neg'}">${ch>=0?'+':''}${ch.toFixed(2)}%</span>`:'';
@@ -4348,10 +4352,10 @@ function renderModal(){
 async function mAdd(id,name,sym,img){
   const btn=document.getElementById('tadd_'+id);
   if(btn){btn.textContent='…';btn.disabled=true;}
-  await addToWL(id,name,sym,img);
-  if(btn){btn.textContent='✓ Watch';btn.className='tc-add done';btn.disabled=false;}
+  const ok=await addToWL(id,name,sym,img);
+  if(btn){btn.textContent=ok?'✓ Watch':'+ Watch';btn.className=ok?'tc-add done':'tc-add';btn.disabled=false;}
   const card=btn?.closest('.tc');
-  if(card)card.classList.add('wl');
+  if(card&&ok)card.classList.add('wl');
 }
 
 function renderMPg(){
@@ -4396,6 +4400,8 @@ function updateOHLCBar(c) {
 function renderChart(){
   if(typeof updateSimUI === 'function') updateSimUI();
   const beginner=beginnerChartMode;
+  syncMobileIndicators();
+  document.getElementById('chartTab')?.classList.toggle('tt-subpanels',!beginner&&(ST.inds.has('rsi')||ST.inds.has('macd')));
   const zone = document.getElementById('chartZone');
   const W    = zone.clientWidth || 800;
   const totalH = zone.clientHeight || 360;
@@ -6291,14 +6297,19 @@ function paperQuoteIsFresh(quote) {
   return age >= -5000 && age <= (quote.kind === 'stream' ? 30000 : 90000);
 }
 
+function paperCoinKey(id) {
+  const key=String(id||'').toLowerCase();
+  const known=Object.keys(CC_SYM).find(c=>key===c||key===CC_SYM[c].toLowerCase()+'-'+c);
+  return known||key;
+}
 function getFreshPaperQuote(coinId) {
-  const quote = paperQuotes.get(coinId);
+  const quote = paperQuotes.get(paperCoinKey(coinId));
   return paperQuoteIsFresh(quote) ? quote : null;
 }
 
 function rememberPaperQuote(symbol, price, quote) {
   if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(quote?.at) || navigator.onLine === false) return null;
-  const coinId = quote.id || (quote.kind === 'stream' ? Object.keys(CC_SYM).find(id => CC_SYM[id] === symbol) : '');
+  const coinId = paperCoinKey(quote.id || (quote.kind === 'stream' ? Object.keys(CC_SYM).find(id => CC_SYM[id] === symbol) : ''));
   const age = Date.now() - quote.at;
   if (!coinId || age < -5000 || age > (quote.kind === 'stream' ? 30000 : 90000)) return null;
   if ((paperQuotes.get(coinId)?.at || 0) >= quote.at) return null;
@@ -6310,23 +6321,24 @@ function rememberPaperQuote(symbol, price, quote) {
 
 async function fetchPaperQuote(coin) {
   if (!coin?.id || navigator.onLine === false || Date.now() < paperQuoteCooldownUntil) return null;
-  if (paperQuoteRequests.has(coin.id)) return paperQuoteRequests.get(coin.id);
+  const key=paperCoinKey(coin.id);
+  if (paperQuoteRequests.has(key)) return paperQuoteRequests.get(key);
   const request = (async () => {
     try {
-      const response = await fetch(`${CG}/simple/price?ids=${encodeURIComponent(coin.id)}&vs_currencies=usd&include_last_updated_at=true`,
+      const response = await fetch(`${CG}/simple/price?ids=${encodeURIComponent(key)}&vs_currencies=usd&include_last_updated_at=true`,
         {cache:'no-store', signal:AbortSignal.timeout(4500)});
       if (response.status === 429) paperQuoteCooldownUntil = Date.now() + 60000;
       if (!response.ok) return null;
-      const entry = (await response.json())?.[coin.id];
+      const entry = (await response.json())?.[key];
       const quote = rememberPaperQuote((coin.symbol || '').toUpperCase(), entry?.usd, {
-        kind:'snapshot', source:'CoinGecko snapshot', id:coin.id, at:Number(entry?.last_updated_at)*1000
+        kind:'snapshot', source:'CoinGecko snapshot', id:key, at:Number(entry?.last_updated_at)*1000
       });
       if (quote) checkSimTpSl(quote);
     } catch {}
-    finally { paperQuoteRequests.delete(coin.id); }
+    finally { paperQuoteRequests.delete(key); }
     return getFreshPaperQuote(coin.id);
   })();
-  paperQuoteRequests.set(coin.id, request);
+  paperQuoteRequests.set(key, request);
   return request;
 }
 
@@ -6579,6 +6591,11 @@ async function openSimPosition(side, customOpts = null){
     return;
   }
 
+  const tpInput=document.getElementById('ptTpIn')?.value||'',slInput=document.getElementById('ptSlIn')?.value||'';
+  if((tpInput!==''&&(!Number.isFinite(Number(tpInput))||Number(tpInput)<0.5||Number(tpInput)>500))||
+     (slInput!==''&&(!Number.isFinite(Number(slInput))||Number(slInput)<0.5||Number(slInput)>95))){
+    showToast('Check your simulated targets','Enter TP between 0.5% and 500% and SL between 0.5% and 95%, or leave blank.','warn');return;
+  }
   const order = {
     action:'open',
     coin:{...ST.coin},
@@ -6650,7 +6667,7 @@ async function fillReviewedPaperOpen(ticket) {
 async function checkSimTpSl(quote){
   if (!paperQuoteIsFresh(quote)) return;
   const target = (pos) => {
-    if (pos.coinId !== quote.coinId || quote.at < pos.timestamp) return null;
+    if (paperCoinKey(pos.coinId) !== quote.coinId || quote.at < pos.timestamp) return null;
     const tp = pos.tpPrice > 0 && (pos.side === 'long' ? quote.price >= pos.tpPrice : quote.price <= pos.tpPrice);
     if (tp) return {tp:true,target:pos.tpPrice};
     const sl = pos.slPrice > 0 && (pos.side === 'long' ? quote.price <= pos.slPrice : quote.price >= pos.slPrice);
@@ -6733,6 +6750,12 @@ function paperOrderIssue(order) {
 function paperTicketIssue(ticket) {
   const orderIssue = paperOrderIssue(ticket.order);
   if (orderIssue) return {message:orderIssue, refresh:false};
+  if(ticket.order.action==='open'&&
+      ((ticket.order.tpPrice||ticket.order.tpPct>0)&&!ticket.targets?.tpPrice ||
+       (ticket.order.slPrice||ticket.order.slPct>0)&&!ticket.targets?.slPrice)){
+    return {message:'A requested target is not valid for this side and quote. Cancel and review the target settings.',refresh:false};
+  }
+  if(ticket.order.action==='open'&&!Number.isFinite(ticket.order.amount/ticket.quote.price))return {message:'Virtual units exceed a safe numeric range. Reduce the amount.',refresh:false};
   const latest = getFreshPaperQuote(ticket.order.coin.id);
   if (!paperQuoteIsFresh(ticket.quote) || !latest) return {message:'This quote is no longer fresh. Review a new quote to continue.', refresh:true};
   if (Math.abs(latest.price / ticket.quote.price - 1) + Number.EPSILON >= PAPER_REVIEW_MOVE) {
@@ -6749,6 +6772,14 @@ function setPaperReviewText(id, value) {
 function formatReviewedPrice(price) {
   const str = price.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:20});
   return Number(str.replace(/,/g, '')) === price ? str : String(price);
+}
+
+function practiceRiskPlan(order,price,targets) {
+  if(order.action!=='open'||!Number.isFinite(price)||price<=0)return null;
+  const pos={side:order.side,entryPrice:price,amountUSD:order.amount};
+  const stop=targets?.slPrice?Math.abs(Math.min(0,paperCloseAmounts(pos,targets.slPrice).pnlUSD)):null;
+  const target=targets?.tpPrice?Math.max(0,paperCloseAmounts(pos,targets.tpPrice).pnlUSD):null;
+  return {maximum:order.amount,stop,target,ratio:stop>0&&target!==null?target/stop:null};
 }
 
 function renderPaperTicket() {
@@ -6773,6 +6804,15 @@ function renderPaperTicket() {
     ? 'Closes the full simulated position.'
     : [targets.tpPrice ? 'Take profit at $' + fP(targets.tpPrice) : '', targets.slPrice ? 'Stop loss at $' + fP(targets.slPrice) : ''].filter(Boolean).join(' · ') || 'No automatic close targets.';
   setPaperReviewText('paperReviewTargets', settings);
+  const plan=practiceRiskPlan(order,quote.price,targets);
+  document.getElementById('paperPlanRisk').hidden=!plan;
+  setPaperReviewText('paperReviewTitle',plan?'Practice trade planner':'Review simulated close');
+  if(plan){
+    setPaperReviewText('paperPlanMaxLoss','$'+fP(plan.maximum));
+    setPaperReviewText('paperPlanStop',plan.stop===null?'No stop set':'−$'+fP(plan.stop));
+    setPaperReviewText('paperPlanTarget',plan.target===null?'No target set':'+$'+fP(plan.target));
+    setPaperReviewText('paperPlanRatio',plan.ratio===null?'Set both targets to compare':Number(plan.ratio.toFixed(2))+':1 estimated');
+  }
   setPaperReviewText('paperReviewStatus', ticket.loading ? 'Checking for a new quote…' : issue?.message || ticket.note || '');
   document.getElementById('paperReviewConfirm').disabled = !!issue || ticket.loading;
   const refresh = document.getElementById('paperReviewRefresh');
@@ -6901,7 +6941,7 @@ async function finalizePaperClose(posId, quote, reviewed) {
   const result = await transactPaperWallet(wallet => {
     const pos = wallet.positions.find(p => p.id === posId);
     const issue = paperTicketIssue(reviewed);
-    if (issue || !pos || pos.coinId !== quote.coinId || reviewed.quote !== quote) {
+    if (issue || !pos || paperCoinKey(pos.coinId) !== quote.coinId || reviewed.quote !== quote) {
       showToast('Practice trade not submitted', issue?.message || 'This practice position is no longer open.', 'warn', 4000);
       return null;
     }
@@ -6910,10 +6950,10 @@ async function finalizePaperClose(posId, quote, reviewed) {
   if (!result.ok) return false;
   const tradeRecord = result.record;
   const {pnlPct,pnlUSD} = tradeRecord;
-  showToast(pnlUSD >= 0 ? '🎉 PROFIT CLOSED! Flex Card Ready' : '🛑 TRADE CLOSED',
+  showToast(pnlUSD > 0 ? '🎉 PROFIT CLOSED! Flex Card Ready' : pnlUSD === 0 ? 'Practice trade closed at break-even' : '🛑 TRADE CLOSED',
     `${tradeRecord.symbol} PnL: ${pnlUSD >= 0 ? '+' : '-'}$${fP(Math.abs(pnlUSD))} (${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%) · Balance: $${fP(SIM.balance)}`,
     pnlUSD >= 0 ? 'success' : 'warn', 3500);
-  if (pnlUSD >= 0) setTimeout(() => {
+  if (pnlUSD > 0) setTimeout(() => {
     if (SIM.history.some(t => t.id === tradeRecord.id)) openPnLModal(tradeRecord);
   }, 750);
   return true;
@@ -7060,6 +7100,12 @@ function filterWatchlistSector(btn, sector) {
   else if(typeof fetchModal === 'function') fetchModal();
 }
 
+function paperOutcomeStats(history) {
+  const wins=history.filter(t=>t.pnlUSD>0).length;
+  const losses=history.filter(t=>t.pnlUSD<0).length;
+  const flat=history.length-wins-losses;
+  return {wins,losses,flat,winRate:history.length?wins/history.length*100:0};
+}
 function openTradeHistoryModal(){
   const modal = document.getElementById('ptHistoryModal');
   const statsEl = document.getElementById('ptHistStats');
@@ -7068,8 +7114,7 @@ function openTradeHistoryModal(){
 
   const history = Array.isArray(SIM.history) ? SIM.history : [];
   const openPos = Array.isArray(SIM.positions) ? SIM.positions : [];
-  const wins = history.filter(t => (t.pnlUSD || 0) >= 0).length;
-  const winRate = history.length ? Math.round((wins / history.length) * 100) : 0;
+  const {winRate, wins, losses, flat} = paperOutcomeStats(history);
   const realized = history.reduce((a, b) => a + (b.pnlUSD || 0), 0);
   const openEquity = openPos.reduce((sum, p) => sum + paperMark(p).returnTotal, 0);
   const totalEquity = (SIM.balance || 0) + openEquity;
@@ -7078,7 +7123,7 @@ function openTradeHistoryModal(){
   statsEl.innerHTML = `
     <div class="tt-stat"><div class="tt-st-l">PORTFOLIO</div><div class="tt-st-v">$${fP(totalEquity)}</div></div>
     <div class="tt-stat"><div class="tt-st-l">NET RETURN</div><div class="tt-st-v ${totalReturnPct>=0?'pos':'neg'}">${totalReturnPct>=0?'+':''}${totalReturnPct.toFixed(1)}%</div></div>
-    <div class="tt-stat"><div class="tt-st-l">WIN RATE</div><div class="tt-st-v">${history.length ? winRate+'%' : '—'}</div></div>
+    <div class="tt-stat"><div class="tt-st-l">WIN RATE</div><div class="tt-st-v">${history.length ? Math.round(winRate)+'%' : '—'}</div><div class="tt-st-l">${wins}W · ${losses}L · ${flat} flat</div></div>
     <div class="tt-stat"><div class="tt-st-l">REALIZED PNL</div><div class="tt-st-v ${realized>=0?'pos':'neg'}">${realized>=0?'+':'-'}$${fP(Math.abs(realized))}</div></div>
   `;
 
@@ -7822,55 +7867,125 @@ initNoteInputListeners();
 // Everything saved under 'tt_' prefix to avoid conflicts
 const LS_KEY = 'tt_v1';
 
-function saveState(){
-  try{
-    if(ST.coin && ST.coin.id){
-      if(!DRW.byCoin || typeof DRW.byCoin !== 'object') DRW.byCoin = {};
-      DRW.byCoin[ST.coin.id] = DRW.drawings;
-    }
-    if(ST.watchlists && ST.activeWlName){
-      ST.watchlists[ST.activeWlName] = ST.wl.map(c=>({id:c.id,name:c.name,symbol:c.symbol,image:c.image||''}));
-    }
-    const cleanWls = {};
-    if(ST.watchlists && typeof ST.watchlists === 'object'){
-      Object.entries(ST.watchlists).forEach(([k, arr]) => {
-        if(Array.isArray(arr)) cleanWls[k] = arr.map(c=>({id:c.id,name:c.name,symbol:c.symbol,image:c.image||''}));
-      });
-    }
-    const data = {
-      wl:   ST.wl.map(c=>({id:c.id,name:c.name,symbol:c.symbol,image:c.image||''})),
-      watchlists: Object.keys(cleanWls).length ? cleanWls : undefined,
-      activeWlName: ST.activeWlName || 'Main',
-      coin: {id:ST.coin.id,name:ST.coin.name,symbol:ST.coin.symbol,image:ST.coin.image||''},
-      tf:   ST.tf,
-      ct:   ST.ct,
-      inds: [...ST.inds],
-      showPatterns: ST.showPatterns,
-      theme: document.documentElement.getAttribute('data-theme')||'dark',
-      alerts: ALERTS,
-      drawings: DRW.drawings,
-      drawingsByCoin: DRW.byCoin,
-      drawColor: DRW.color,
-    };
-    localStorage.setItem(LS_KEY, JSON.stringify(data));
-  }catch(e){ console.warn('saveState failed:',e); }
+// All preference/state saves use a per-origin lock. The baseline is the
+// local view, not the most recent remote record: unchanged stale data can
+// never overwrite a newer change by another tab.
+let ttStateBase = null, ttStateQueue = Promise.resolve(), ttStateReadFailed = false, ttStateWarnAt = 0, ttStateGeneration=0;
+const ttOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o||{},k);
+const ttSame=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function ttMap(value) { return Object.assign(Object.create(null), value && typeof value==='object' && !Array.isArray(value)?value:{}); }
+function ttWithLocks(keys, task) {
+  if(typeof navigator.locks?.request!=='function') return Promise.reject(new Error('Browser does not support safe multi-tab saves.'));
+  const run=i=>i===keys.length?task():navigator.locks.request(keys[i],{mode:'exclusive'},()=>run(i+1));
+  return run(0);
 }
+function ttStateSnapshot() {
+  const coin=ST.coin;
+  const wl=c=>({id:c.id,name:c.name,symbol:c.symbol,image:c.image||''});
+  const watchlists=Object.create(null);
+  for(const [name,list] of Object.entries(ST.watchlists||{}))if(Array.isArray(list))watchlists[name]=list.map(wl);
+  watchlists[ST.activeWlName||'Main']=ST.wl.map(wl);
+  const drawingsByCoin=ttMap(DRW.byCoin);
+  if(coin?.id) drawingsByCoin[coin.id]=DRW.drawings;
+  return JSON.parse(JSON.stringify({wl:ST.wl.map(wl),watchlists,activeWlName:ST.activeWlName||'Main',
+    coin:wl(coin),tf:ST.tf,ct:ST.ct,inds:[...ST.inds],showPatterns:ST.showPatterns,
+    theme:document.documentElement.getAttribute('data-theme')||'dark',alerts:ALERTS,
+    drawings:DRW.drawings,drawingsByCoin,drawColor:DRW.color}));
+}
+function ttWriteBundle(entries) {
+  const before=new Map(entries.map(([key])=>[key,localStorage.getItem(key)])), changed=[];
+  try {
+    for(const [key,value] of entries){
+      if(before.get(key)===value)continue;
+      if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);
+      changed.push(key);
+    }
+  } catch(error){
+    let rollbackFailed=false;
+    for(const key of changed.reverse()){
+      try{const old=before.get(key);if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old);}
+      catch{rollbackFailed=true;}
+    }
+    if(rollbackFailed)throw Error('Storage rollback could not be completed. Keep your backup and check browser storage.');
+    throw Error('Storage write failed; the previous data was restored.');
+  }
+}
+function ttCanonicalState(data) {
+  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Invalid saved workspace.');
+  const result={...data};
+  result.watchlists=ttMap(data.watchlists);
+  if(!Object.keys(result.watchlists).length&&Array.isArray(data.wl))result.watchlists[data.activeWlName||'Main']=data.wl;
+  result.drawingsByCoin=ttMap(data.drawingsByCoin);
+  if(!Object.keys(result.drawingsByCoin).length&&Array.isArray(data.drawings)&&data.coin?.id)result.drawingsByCoin[data.coin.id]=data.drawings;
+  result.alerts=Array.isArray(data.alerts)?data.alerts:[];
+  return result;
+}
+function ttMergeMap(base,local,remote,what) {
+  const out=ttMap(remote), a=ttMap(base),b=ttMap(local);
+  for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+    if(ttOwn(a,k)===ttOwn(b,k)&&ttSame(a[k],b[k]))continue;
+    const untouched=ttOwn(a,k)===ttOwn(out,k)&&ttSame(a[k],out[k]);
+    const already=ttOwn(b,k)===ttOwn(out,k)&&ttSame(b[k],out[k]);
+    if(!untouched&&!already)throw Error('Another tab changed the same '+what+'. Your newer saved data was kept; reload before editing it.');
+    if(ttOwn(b,k))out[k]=b[k]; else delete out[k];
+  }
+  return out;
+}
+function ttMergeState(base,local,remote) {
+  base=ttCanonicalState(base);local=ttCanonicalState(local);remote=ttCanonicalState(remote);
+  const result={...remote};
+  for(const k of ['activeWlName','coin','tf','ct','inds','showPatterns','theme','drawColor']){
+    if(!ttSame(base[k],local[k]))result[k]=local[k];
+  }
+  result.watchlists=ttMergeMap(base.watchlists,local.watchlists,remote.watchlists,'watchlist');
+  result.drawingsByCoin=ttMergeMap(base.drawingsByCoin,local.drawingsByCoin,remote.drawingsByCoin,'drawing set');
+  const mapAlerts=arr=>Object.fromEntries(arr.map(a=>[String(a.id),a]));
+  result.alerts=Object.values(ttMergeMap(mapAlerts(base.alerts),mapAlerts(local.alerts),mapAlerts(remote.alerts),'alert'));
+  if(!ttOwn(result.watchlists,result.activeWlName))result.activeWlName=Object.keys(result.watchlists)[0]||'Main';
+  result.wl=result.watchlists[result.activeWlName]||[];
+  result.drawings=result.drawingsByCoin[result.coin?.id]||[];
+  return result;
+}
+function saveState(){
+  let snap;
+  try{snap=ttStateSnapshot();}catch(e){return Promise.resolve(false);}
+  const generation=ttStateGeneration;
+  const operation=()=>ttWithLocks([LS_KEY],()=>{
+    if(generation!==ttStateGeneration)return false;
+    if(ttStateReadFailed)throw Error('Saved workspace is unreadable. Restore a valid backup before saving.');
+    const raw=localStorage.getItem(LS_KEY);
+    const base=ttStateBase||snap;
+    if(ttSame(base,snap)&&raw!==null)return true;
+    // If another tab explicitly cleared its storage, do not recreate it from a stale tab.
+    if(raw===null&&ttStateBase&&ttStateHadStorage)throw Error('Saved workspace was cleared in another tab. Reload before saving.');
+    const next=raw===null?snap:ttMergeState(base,snap,JSON.parse(raw));
+    localStorage.setItem(LS_KEY,JSON.stringify(next));
+    ttStateBase=snap;ttStateHadStorage=true;return true;
+  }).catch(err=>{
+    if(Date.now()-ttStateWarnAt>5000){ttStateWarnAt=Date.now();showToast('Settings not saved',err?.message?.startsWith('Another tab')||err?.message?.startsWith('Saved workspace')?err.message:'Browser storage could not safely save your settings. Existing saved data was kept.','warn',5500);}
+    return false;
+  });
+  const result=ttStateQueue.then(operation,operation);ttStateQueue=result;return result;
+}
+let ttStateHadStorage=false;
 
 function loadState(){
+  ++ttStateGeneration;
   try{
     const raw = localStorage.getItem(LS_KEY);
-    if(!raw) return false;
-    const data = JSON.parse(raw);
+    ttStateHadStorage=raw!==null;
+    if(!raw){ttStateBase=ttStateSnapshot();ttStateReadFailed=false;return false;}
+    const data = ttCanonicalState(JSON.parse(raw));
 
     // Restore multi-watchlists + active watchlist
     if(data.watchlists && typeof data.watchlists === 'object' && Object.keys(data.watchlists).length){
-      ST.watchlists = {};
+      ST.watchlists = Object.create(null);
       Object.entries(data.watchlists).forEach(([k, arr]) => {
-        if(Array.isArray(arr) && arr.length){
+        if(Array.isArray(arr)){
           ST.watchlists[k] = arr.map(c=>({...c, price:0, change:null, mcap:0, vol:0}));
         }
       });
-      const actName = (data.activeWlName && ST.watchlists[data.activeWlName]) ? data.activeWlName : Object.keys(ST.watchlists)[0];
+      const actName = (data.activeWlName && ttOwn(ST.watchlists,data.activeWlName)) ? data.activeWlName : Object.keys(ST.watchlists)[0];
       if(actName){
         ST.activeWlName = actName;
         ST.wl = ST.watchlists[actName];
@@ -7882,18 +7997,19 @@ function loadState(){
     }
     // Restore active coin
     if(data.coin && data.coin.id){
-      Object.assign(ST.coin, data.coin);
+      Object.assign(ST.coin,{price:0,change:null,mcap:0,vol:0,high24:null,low24:null,ath:0},data.coin);
     }
     // Restore timeframe + chart type
     if(data.tf) ST.tf = data.tf;
     if(data.ct) ST.ct = data.ct;
     // Restore indicators
-    if(data.inds) data.inds.forEach(i=>ST.inds.add(i));
+    ST.inds=new Set();
+    if(Array.isArray(data.inds)) data.inds.filter(i=>['ma','ema','bb','vwap','rsi','macd'].includes(i)).forEach(i=>ST.inds.add(i));
     // Restore pattern markers toggle
     if(data.showPatterns !== undefined) ST.showPatterns = !!data.showPatterns;
     // Restore per-coin drawings (with clean migration from legacy single array)
     if(data.drawingsByCoin && typeof data.drawingsByCoin === 'object'){
-      DRW.byCoin = data.drawingsByCoin;
+      DRW.byCoin = ttMap(data.drawingsByCoin);
     } else if(Array.isArray(data.drawings) && data.drawings.length){
       DRW.byCoin = { [ST.coin.id || 'bitcoin']: data.drawings };
     } else {
@@ -7907,22 +8023,24 @@ function loadState(){
     if(data.theme === 'light'){
       lm = false; toggleTheme(true);
     }
-    return true;
+    ttStateBase=ttStateSnapshot();ttStateReadFailed=false;return true;
   }catch(e){
+    ttStateReadFailed=true;
     console.warn('loadState failed:',e);
     return false;
   }
 }
 
 async function clearSavedState(){
-  const paper = await transactPaperWallet(() => ({}), {replaceUnreadable:true, remove:true});
-  if (!paper.ok) return;
-  localStorage.removeItem(LS_KEY);
-  localStorage.removeItem('tt_paper_active');
-  localStorage.removeItem('tt_paper_active_mobile');
-  localStorage.removeItem('tt_checklist_v1');
-  localStorage.removeItem('tt_holdings_v1');
-  localStorage.removeItem('tt_daily_v1');
+  await ttStateQueue;
+  try{
+    await ttWithLocks([LS_KEY,'tt_holdings_v1','token-tokens.saved-chart-views.v1',PAPER_WALLET_KEY,'tt_daily_v1'],()=>{
+      ttWriteBundle([LS_KEY,'tt_paper_active','tt_paper_active_mobile','tt_checklist_v1','tt_holdings_v1','tt_daily_v1','token-tokens.saved-chart-views.v1',PAPER_WALLET_KEY].map(key=>[key,null]));
+      ++ttStateGeneration;
+    });
+    refreshPaperWallet();
+  }catch(error){showToast('Data not cleared',error.message,'warn',4500);return false;}
+  ST.wl=DEFAULT_WL.map(c=>({...c}));ST.watchlists=Object.create(null);ST.activeWlName='Main';ST.watchlists.Main=ST.wl;
   document.querySelectorAll('#sec-checklist .ls-cl-item.done').forEach(el => el.classList.remove('done'));
   if(typeof updateChecklistBadge === 'function') updateChecklistBadge();
   DRW.byCoin = {};
@@ -7936,6 +8054,8 @@ async function clearSavedState(){
   if(typeof updateSimUI === 'function') updateSimUI();
   if(typeof window.renderPortfolioWorkspace === 'function') window.renderPortfolioWorkspace();
   renderChart();
+  ttStateHadStorage=false;ttStateReadFailed=false;ttStateBase=ttStateSnapshot();
+  window.renderWLTabs?.();renderWL({});
   showToast('🗑 Settings Cleared','Your saved watchlist, holdings, alerts, paper trades, and drawings have been cleared.','info');
   return true;
 }
@@ -7961,6 +8081,7 @@ function recordVerifiedAlertQuote(symbol, price, quote) {
     const ids = Object.keys(CC_SYM).filter(key => CC_SYM[key] === String(symbol).toUpperCase());
     if(ids.length===1)id=ids[0];
   }
+  id=paperCoinKey(id);
   if(!id) return false;
   const old=verifiedAlertQuotes.get(id);
   if (old && (old.at > at || (old.at===at && old.kind==='stream'))) return false;
@@ -7970,7 +8091,7 @@ function recordVerifiedAlertQuote(symbol, price, quote) {
 
 function getVerifiedAlertQuote(coinId) {
   if(navigator.onLine===false)return null;
-  const q=verifiedAlertQuotes.get(coinId);
+  const q=verifiedAlertQuotes.get(paperCoinKey(coinId));
   if(!q)return null;
   const age=Date.now()-q.at;
   return age>=-5000 && age<=(q.kind==='stream'?30000:90000) ? q : null;
@@ -7979,7 +8100,7 @@ function getVerifiedAlertQuote(coinId) {
 async function pollAlertQuotes() {
   if(alertQuotesPending || document.hidden || navigator.onLine===false ||
       Date.now()<alertQuoteCooldownUntil || Date.now()-alertQuotesCheckedAt<30000)return;
-  const ids=[...new Set(ALERTS.filter(a=>a.active&&!a.triggered&&!getVerifiedAlertQuote(a.coinId)).map(a=>a.coinId))]
+  const ids=[...new Set(ALERTS.filter(a=>a.active&&!a.triggered&&!getVerifiedAlertQuote(a.coinId)).map(a=>paperCoinKey(a.coinId)))]
     .filter(id=>typeof id==='string' && /^[a-z0-9._-]{1,128}$/i.test(id));
   if(!ids.length)return;
   const pageCount=Math.ceil(ids.length/80);
@@ -8035,7 +8156,7 @@ function addAlert(){
   if(!targetPrice || targetPrice <= 0){ showToast('⚠ Invalid Price','Please enter a valid price greater than 0.','warn'); return; }
 
   const alert = {
-    id:       Date.now(),
+    id:       Date.now()*1000+Math.floor(Math.random()*1000),
     coinId:   ST.coin.id,
     symbol:   ST.coin.symbol || ST.coin.name,
     name:     ST.coin.name,
@@ -8265,16 +8386,19 @@ function smTogglePatterns(cb){
   renderChart();
   showToast('Chart','Pattern markers ' + (ST.showPatterns ? 'enabled' : 'hidden') + '.','info');
 }
-function smExportData(){
-  let baseData = {};
-  try { baseData = JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch(e){}
-  let ptData = {};
-  try { ptData = JSON.parse(localStorage.getItem('tt_paper_wallet') || '{}'); } catch(e){}
-  let holdingsData = [];
-  try { holdingsData = JSON.parse(localStorage.getItem('tt_holdings_v1') || '[]'); } catch(e){}
-  let dailyData = {};
-  try { dailyData = JSON.parse(localStorage.getItem('tt_daily_v1') || '{}'); } catch(e){}
-  const payload = JSON.stringify({ ...baseData, paperTrading: ptData, holdings: holdingsData, dailyChallenge: dailyData, exportedAt: new Date().toISOString() }, null, 2);
+async function smExportData(){
+  await ttStateQueue;
+  let payload;
+  try {
+    payload=await ttWithLocks([LS_KEY,'tt_paper_wallet','tt_holdings_v1','tt_daily_v1',TTChartViews.key],()=>{
+      const read=(key,fallback)=>JSON.parse(localStorage.getItem(key)||fallback);
+      const baseData=read(LS_KEY,'{}'),ptData=read('tt_paper_wallet','{}'),holdingsData=read('tt_holdings_v1','[]'),dailyData=read('tt_daily_v1','{}');
+      const savedChartViews=TTChartViews.validateBackup(read(TTChartViews.key,'[]'));
+      if(!baseData||typeof baseData!=='object'||Array.isArray(baseData)||!ptData||typeof ptData!=='object'||Array.isArray(ptData)||!Array.isArray(holdingsData)||!dailyData||typeof dailyData!=='object'||Array.isArray(dailyData))throw Error('Invalid saved data');
+      if(Object.keys(ptData).length)readPaperWallet(JSON.stringify(ptData));
+      return JSON.stringify({...baseData,paperTrading:ptData,holdings:holdingsData,dailyChallenge:dailyData,savedChartViews,exportedAt:new Date().toISOString()},null,2);
+    });
+  }catch(e){showToast('Backup not exported','Saved data could not be read safely. No incomplete backup was created.','warn');return;}
   const blob = new Blob([payload], {type:'application/json'});
   const blobUrl = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -8942,7 +9066,7 @@ function fPnL(pnlUSD, pnlPct){if(pnlUSD==null||!isFinite(pnlUSD))return'+$0.00 (
 function fL(n){if(!n||!isFinite(n)||n<=0)return'—';if(n>=1e12)return(n/1e12).toFixed(2)+'T';if(n>=1e9)return(n/1e9).toFixed(2)+'B';if(n>=1e6)return(n/1e6).toFixed(2)+'M';if(n>=1e3)return(n/1e3).toFixed(1)+'K';return n.toFixed(2);}
 function escHtml(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function escapeHTML(s){return escHtml(s);}
-function escJs(s){return String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;').replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/\r|\n/g,' ');}
+function escJs(s){return escHtml(String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r|\n|\u2028|\u2029/g,' '));}
 function safeUrl(u){const s=String(u||'').trim();if(!s)return'';if(/^https?:\/\//i.test(s)||s.startsWith('./')||s.startsWith('/'))return s;return'';}
 function esc(s){return escJs(s);}
 function rc(s){const cols=['#f7931a','#627eea','#9945ff','#0033ad','#c2a633','#7DB0FF','#ff6b35','#3FB950','#e84142','#26a17b','#2775ca','#f0b90b'];let h=0;for(let i=0;i<(s||'').length;i++)h=(h*31+s.charCodeAt(i))%cols.length;return cols[h];}
@@ -9039,6 +9163,48 @@ window.showMobileChartView = showMobileChartView;
 
 // View-only mode: reuse the same selected asset, timeframe, and market data.
 var beginnerChartMode=false;
+(() => {
+  const chart=document.getElementById('chartTab'),button=document.getElementById('mobileChartToolsToggle');
+  if(!chart||!button)return;
+  let expanded=false;
+  try{expanded=localStorage.getItem('tt_mobile_chart_details')==='1';}catch{}
+  const paint=()=>{
+    chart.classList.toggle('tt-mobile-compact',!expanded);
+    button.setAttribute('aria-expanded',String(expanded));
+    button.setAttribute('aria-label',expanded?'Hide extra chart tools and details':'Show more chart tools and details');
+    button.textContent=expanded?'Less ▴':'More ▾';
+    if(typeof _initAppCalled!=='undefined'&&_initAppCalled)requestAnimationFrame(()=>renderChart());
+  };
+  button.addEventListener('click',()=>{expanded=!expanded;try{localStorage.setItem('tt_mobile_chart_details',expanded?'1':'0');}catch{}paint();});
+  paint();
+})();
+// Independent quick indicator controls: do not require opening More or scrolling past the chart.
+function syncMobileIndicators(){
+  const trigger=document.getElementById('mobileIndicatorsBtn');
+  if(!trigger)return;
+  const count=ST.inds.size, expanded=trigger.getAttribute('aria-expanded')==='true';
+  const label='Indicators'+(count?' ('+count+')':'')+(expanded?' ▴':' ▾');
+  if(trigger.textContent!==label)trigger.textContent=label;
+  document.querySelectorAll('[data-mobile-indicator]').forEach(btn=>{
+    const active=ST.inds.has(btn.dataset.mobileIndicator),pressed=String(active);
+    btn.classList.toggle('on',active);
+    if(btn.getAttribute('aria-pressed')!==pressed)btn.setAttribute('aria-pressed',pressed);
+  });
+}
+(() => {
+  const trigger=document.getElementById('mobileIndicatorsBtn'),panel=document.getElementById('mobileIndicatorPanel');
+  if(!trigger||!panel)return;
+  trigger.addEventListener('click',()=>{
+    panel.hidden=!panel.hidden;
+    trigger.setAttribute('aria-expanded',String(!panel.hidden));
+    syncMobileIndicators();requestAnimationFrame(renderChart);
+  });
+  panel.addEventListener('click',event=>{
+    const btn=event.target.closest('[data-mobile-indicator]');
+    if(!btn||!panel.contains(btn))return;
+    toggleInd(btn.dataset.mobileIndicator);
+  });
+})();
 let beginnerDrawingBefore=null;
 function refreshBeginnerChartStatus(status){
   const el=document.getElementById('beginnerChartData');
@@ -9422,7 +9588,7 @@ async function showCoinInfo(e, id, name, symbol, image){
     const safeImg = safeUrl(image);
     if(safeImg){
       wrap.innerHTML = `<img class="cip-img" src="${escHtml(safeImg)}" alt=""
-        onerror="this.outerHTML='<div class=cip-img-fb style=background:${col}22;color:var(--text);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:.48rem;font-weight:900;>${abbr}</div>'">`;
+        onerror="this.outerHTML='<div class=cip-img-fb style=background:${col}22;color:var(--text);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:.48rem;font-weight:900;>◈</div>'">`;
     } else {
       wrap.innerHTML = `<div class="cip-img-fb" style="background:${col}22;color:var(--text);">${abbr}</div>`;
     }

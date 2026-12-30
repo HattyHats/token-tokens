@@ -4861,7 +4861,7 @@ button{cursor:pointer;font-family:inherit;}
 .ch-tools-actions .beginner-chart-button,.ch-tools-actions .beginner-chart-fit{flex:none;min-height:30px;white-space:nowrap}
 .ch-tools-actions .beginner-chart-button[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
 #chartTab:not(.beginner-chart-mode) .beginner-chart-fit,
-#chartTab.beginner-chart-mode .ch-tools-actions > :not(#candleBtn):not(#lineBtn):not(.beginner-chart-button):not(.beginner-chart-fit):not(.tt-views-open),
+#chartTab.beginner-chart-mode .ch-tools-actions > :not(#candleBtn):not(#lineBtn):not(.beginner-chart-button):not(.beginner-chart-fit):not(.tt-views-open):not(#mobileChartToolsToggle),
 #chartTab.beginner-chart-mode #rightPanel,
 #chartTab.beginner-chart-mode #patternBanner,
 #chartTab.beginner-chart-mode #paperTradeBar,
@@ -4954,4 +4954,72 @@ button{cursor:pointer;font-family:inherit;}
   #chartTab .ch-tools .tf,#chartTab .ch-tools .ct{flex:0 0 auto !important}
   #chartTab .main{overflow-y:auto !important}
   #chartTab .chart-and-right{flex:1 0 145px !important;min-height:145px !important;height:auto !important}
+}
+
+/* Chart-first portrait layout: essential controls stay visible; all advanced tools
+   and market metadata are one tap away. No ad placement is hidden or moved. */
+#mobileChartToolsToggle{display:none;}
+.paper-plan-risk{border:1px solid var(--border);border-radius:10px;background:var(--bg);padding:10px 12px;margin:10px 0;}
+.paper-plan-risk[hidden]{display:none;}
+.paper-plan-risk h3{font-size:.92rem;margin:0 0 5px;}
+.paper-plan-risk .paper-review-details{margin:0;padding:0;border:0;}
+.paper-plan-risk p{font-size:.75rem;margin:5px 0 0;line-height:1.45;}
+@media(max-width:768px) and (orientation:portrait){
+  #chartTab .layout.mobile-view-chart .main{overflow-y:auto!important;overscroll-behavior-y:contain;}
+  #chartTab .layout.mobile-view-chart .ch-hdr{flex:0 0 auto!important;height:auto!important;min-height:0!important;padding:5px 8px!important;gap:4px!important;}
+  #chartTab .layout.mobile-view-chart .ch-coin{grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;gap:3px 5px!important;}
+  #chartTab .layout.mobile-view-chart #mobileBackBtn{grid-column:1!important;grid-row:1!important;min-height:32px;padding:3px 6px!important;}
+  #chartTab .layout.mobile-view-chart .ch-img{display:none!important;}
+  #chartTab .layout.mobile-view-chart .ch-coin>div:nth-of-type(1){grid-column:2!important;grid-row:1!important;}
+  #chartTab .layout.mobile-view-chart .ch-price{grid-column:3!important;grid-row:1!important;max-width:42vw;font-size:clamp(.9rem,4.5vw,1.14rem)!important;overflow:hidden;text-overflow:ellipsis;}
+  #chartTab .layout.mobile-view-chart .ch-live-badge{grid-column:1!important;grid-row:2!important;font-size:.58rem;max-width:100%;white-space:nowrap!important;}
+  #chartTab .layout.mobile-view-chart .ch-badge{grid-column:3!important;grid-row:2!important;}
+  #chartTab .layout.mobile-view-chart .ch-meta{grid-column:1/-1!important;grid-row:3!important;flex-direction:row!important;flex-wrap:wrap!important;gap:3px 7px!important;align-items:center!important;}
+  #chartTab.tt-mobile-compact .layout.mobile-view-chart .ch-meta{grid-column:2!important;grid-row:2!important;min-width:0;}
+  #chartTab.tt-mobile-compact #chMcap,#chartTab.tt-mobile-compact #chVol,#chartTab.tt-mobile-compact #chATH{display:none!important;}
+  #chartTab.tt-mobile-compact #chartSourceBadge{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;}
+  #chartTab .layout.mobile-view-chart .ch-tools{gap:4px!important;}
+  #chartTab .layout.mobile-view-chart .tf{min-height:32px!important;padding:4px 0!important;}
+  #chartTab .layout.mobile-view-chart .ch-tools-actions{gap:4px!important;flex-wrap:wrap!important;align-items:center!important;}
+  #chartTab .layout.mobile-view-chart .ch-tools-actions .ct{min-height:34px!important;padding:4px 7px!important;flex:1 0 auto!important;}
+  #chartTab .layout.mobile-view-chart #mobileChartToolsToggle{display:inline-flex!important;flex:0 0 auto!important;min-height:34px!important;align-items:center;}
+  #chartTab.tt-mobile-compact .ch-tools-actions>#patternBtn,
+  #chartTab.tt-mobile-compact .ch-tools-actions>#compareWrap,
+  #chartTab.tt-mobile-compact .ch-tools-actions>#compareActiveChip,
+  #chartTab.tt-mobile-compact .ch-tools-actions>#focusChartBtn,
+  #chartTab.tt-mobile-compact .ch-tools-actions>#shareWrap,
+  #chartTab.tt-mobile-compact .ch-tools-actions>.live-btn,
+  #chartTab.tt-mobile-compact #beginnerChartContent,
+  #chartTab.tt-mobile-compact #coinNewsLinkRow,
+  #chartTab.tt-mobile-compact #mobileToolsBar,
+  #chartTab.tt-mobile-compact .bottom-tools-row{display:none!important;}
+  /* Never squeeze the plot below usable height when a panel opens. */
+  #chartTab .layout.mobile-view-chart .chart-and-right{flex:1 0 max(305px,44dvh)!important;min-height:max(305px,44dvh)!important;height:auto!important;}
+  #chartTab .layout.mobile-view-chart .chart-col{min-height:0!important;}
+  #chartTab .beginner-chart-controls:not([hidden]){padding:4px 8px;gap:4px;}
+  #chartTab .beginner-chart-actions .ct{min-height:36px;}
+  #chartTab .layout.mobile-view-chart .affizy-unit-wrap{flex:none;}
+}
+
+/* Mobile quick indicators: separate from the More panel, full dashboard only. */
+#mobileIndicatorsBtn,#mobileIndicatorPanel{display:none;}
+@media(max-width:768px) and (orientation:portrait){
+  #chartTab:not(.beginner-chart-mode) .layout.mobile-view-chart #mobileIndicatorsBtn{display:inline-flex!important;align-items:center;justify-content:center;white-space:nowrap;}
+  #chartTab:not(.beginner-chart-mode) .layout.mobile-view-chart #mobileIndicatorPanel:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;gap:5px;padding:5px 8px;background:var(--bg2);border-bottom:1px solid var(--border);}
+  #mobileIndicatorPanel .ct{min-width:0;min-height:36px;text-align:center;padding:4px;font-size:.72rem;}
+  #mobileIndicatorPanel .ct[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:var(--surface);}
+  #chartTab .layout.mobile-view-chart #mobileToolsBar .ind-panel{display:none!important;}
+}
+@media(max-width:768px){
+  /* Targets are part of the practice planner; keep them reachable on phones only while trading. */
+  #chartTab .layout.mobile-view-chart #paperTradeBar .pt-inputs{flex-wrap:wrap!important;}
+  #chartTab .layout.mobile-view-chart #paperTradeBar .pt-tpsl-wrap{display:flex!important;flex:1 0 100%;gap:5px;}
+  #chartTab .layout.mobile-view-chart #paperTradeBar .pt-tpsl-wrap .pt-tpsl-in{flex:1;min-width:0;width:0;font-size:.75rem;min-height:30px;}
+}
+
+/* Preserve enabled indicator subpanels in short landscape layouts by allowing
+   the chart area to scroll instead of silently hiding MACD. */
+@media(max-height:520px) and (orientation:landscape){
+  #chartTab.tt-subpanels .main{overflow-y:auto!important;}
+  #chartTab.tt-subpanels .chart-and-right{flex:1 0 310px!important;min-height:310px!important;height:auto!important;}
 }

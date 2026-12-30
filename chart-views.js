@@ -50,6 +50,14 @@
       beginner: row.beginner === true
     };
   }
+  window.TTChartViews = {
+    key,
+    validateBackup(raw) {
+      if(!Array.isArray(raw)||raw.length>24)throw Error('Invalid saved chart views.');
+      const names=new Set();
+      return raw.map(row=>{const valid=validate(row);if(!valid||names.has(valid.name.toLowerCase()))throw Error('Invalid or duplicate chart view.');names.add(valid.name.toLowerCase());return valid;});
+    }
+  };
   function load() {
     try {
       const raw = JSON.parse(localStorage.getItem(key) || '[]');
@@ -83,13 +91,16 @@
     const coin = row.coin.name === row.coin.symbol ? row.coin.name : `${row.coin.name} (${row.coin.symbol})`;
     return `${coin} · ${duration[row.tf]} · ${row.ct === 'line' ? 'Line' : 'Candles'}${row.beginner ? ' · Beginner' : ''}${row.inds.length ? ` · ${row.inds.map(i => i.toUpperCase()).join(', ')}` : ''}`;
   }
-  function remove(row) {
-    const rows = load();
-    if (!rows || !write(rows.filter(v => v.name !== row.name))) return;
-    confirmAt = null;
-    status.textContent = `Deleted “${row.name}”.`;
-    render();
-    label.focus();
+  async function remove(row) {
+    if(busy)return;busy=true;
+    try {
+      await ttWithLocks([key],()=>{
+        const rows=load();
+        if(!rows||!rows.some(v=>v.name===row.name&&JSON.stringify(v)===JSON.stringify(row)))throw Error('View changed in another tab. Reopen the list.');
+        if(!write(rows.filter(v=>v.name!==row.name)))throw Error('Could not save view removal.');
+        confirmAt=null;status.textContent=`Deleted “${row.name}”.`;
+      });
+    } catch(err){status.textContent=err.message;} finally{busy=false;render();label.focus();}
   }
   async function apply(row) {
     if (busy) return;
@@ -157,24 +168,20 @@
       list.append(item);
     }
   }
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    if (busy) return;
-    const name = clean(label.value, 48);
-    const current = state();
-    const rows = load();
-    if (!rows || !current) return;
-    if (!name) { status.textContent = 'Enter a view name.'; label.focus(); return; }
-    if (rows.some(row => row.name.toLowerCase() === name.toLowerCase())) {
-      status.textContent = 'That name is already in use. Choose a different name.';
-      label.focus(); return;
-    }
-    if (rows.length >= 24) { status.textContent = 'You can save 24 views. Delete one to add another.'; return; }
-    if (!write([{ ...current, name }, ...rows])) return;
-    label.value = '';
-    status.textContent = `Saved “${name}”.`;
-    render();
-    label.focus();
+  form.onsubmit = async (e) => {
+    e.preventDefault();if(busy)return;
+    const name=clean(label.value,48),current=state();
+    if(!current||!name){status.textContent='Enter a view name.';return;}
+    busy=true;
+    try{
+      await ttWithLocks([key],()=>{
+        const rows=load();if(!rows)throw Error('Saved views could not be read.');
+        if(rows.some(row=>row.name.toLowerCase()===name.toLowerCase()))throw Error('That name is already in use.');
+        if(rows.length>=24)throw Error('You can save 24 views. Delete one to add another.');
+        if(!write([{...current,name},...rows]))throw Error('Changes could not be saved. Browser storage may be blocked or full.');
+        label.value='';status.textContent=`Saved “${name}”.`;
+      });
+    }catch(err){status.textContent=err.message;}finally{busy=false;render();label.focus();}
   };
   const close = () => { if (!busy) dialog.close(); };
   pick('#chartViewsClose').onclick = close;
